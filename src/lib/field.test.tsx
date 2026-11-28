@@ -559,13 +559,13 @@ describe("Field", () => {
         return (
           <>
             <Field<string> state={password} onChange={setPassword}>
-              {({ value, handleChange, handleBlur, ref }) => (
+              {({ value, handleChange, handleBlur, focusRef }) => (
                 <input
                   data-testid="password-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                 />
               )}
             </Field>
@@ -584,7 +584,7 @@ describe("Field", () => {
                 value,
                 handleChange,
                 handleBlur,
-                ref,
+                focusRef,
                 errorMessage,
                 isDirty,
                 isTouched,
@@ -594,7 +594,7 @@ describe("Field", () => {
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                   data-errormessage={errorMessage}
                   data-isdirty={isDirty}
                   data-istouched={isTouched}
@@ -640,24 +640,24 @@ describe("Field", () => {
         return (
           <>
             <Field<string> state={password} onChange={setPassword}>
-              {({ value, handleChange, handleBlur, ref }) => (
+              {({ value, handleChange, handleBlur, focusRef }) => (
                 <input
                   data-testid="password-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                 />
               )}
             </Field>
             <Field<string> state={role} onChange={setRole}>
-              {({ value, handleChange, handleBlur, ref }) => (
+              {({ value, handleChange, handleBlur, focusRef }) => (
                 <input
                   data-testid="role-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                 />
               )}
             </Field>
@@ -676,13 +676,19 @@ describe("Field", () => {
                 onBlurAsyncDependencies: [role.value],
               }}
             >
-              {({ value, handleChange, handleBlur, ref, errorMessage }) => (
+              {({
+                value,
+                handleChange,
+                handleBlur,
+                focusRef,
+                errorMessage,
+              }) => (
                 <input
                   data-testid="repeat-password-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                   data-errormessage={errorMessage}
                 />
               )}
@@ -736,13 +742,13 @@ describe("Field", () => {
         return (
           <>
             <Field<string> state={password} onChange={setPassword}>
-              {({ value, handleChange, handleBlur, ref }) => (
+              {({ value, handleChange, handleBlur, focusRef }) => (
                 <input
                   data-testid="password-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                 />
               )}
             </Field>
@@ -763,13 +769,19 @@ describe("Field", () => {
               debounceMs={100}
               validationMode="dirty"
             >
-              {({ value, handleChange, handleBlur, ref, isValidating }) => (
+              {({
+                value,
+                handleChange,
+                handleBlur,
+                focusRef,
+                isValidating,
+              }) => (
                 <input
                   data-testid="repeat-password-input"
                   value={value}
                   onChange={(e) => handleChange(e.target.value)}
                   onBlur={handleBlur}
-                  ref={ref}
+                  ref={focusRef}
                   data-isvalidating={isValidating}
                 />
               )}
@@ -818,10 +830,16 @@ describe("Field", () => {
               debounceMs={0}
               skipAsyncValidationOnSubmit={fieldSkipAsyncValidationOnSubmit}
             >
-              {({ handleChange, handleBlur, ref, value, errorMessage }) => (
+              {({
+                handleChange,
+                handleBlur,
+                focusRef,
+                value,
+                errorMessage,
+              }) => (
                 <input
                   data-testid="input"
-                  ref={ref}
+                  ref={focusRef}
                   value={String(value)}
                   onChange={(e) => handleChange(e.target.value as string)}
                   onBlur={handleBlur}

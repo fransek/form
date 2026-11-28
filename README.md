@@ -48,13 +48,13 @@ export function MyForm() {
         onChange={setName}
         validation={{ onChange: required }}
       >
-        {({ value, handleChange, handleBlur, ref, errorMessage }) => (
+        {({ value, handleChange, handleBlur, focusRef, errorMessage }) => (
           <div>
             <input
               value={value}
               onChange={(e) => handleChange(e.target.value)}
               onBlur={handleBlur}
-              ref={ref}
+              ref={focusRef}
             />
             {errorMessage && <p>{errorMessage}</p>}
           </div>
@@ -170,7 +170,7 @@ changed.
       value={props.value}
       onChange={(e) => props.handleChange(e.target.value)}
       onBlur={props.handleBlur}
-      ref={props.ref}
+      ref={props.focusRef}
     />
   )}
 </Field>
@@ -325,11 +325,11 @@ The `children` function of `<Field>` receives a `FieldRenderProps<T>` object:
 interface FieldRenderProps<T> extends FieldState<T> {
   handleChange: (value: T) => void; // call on input change
   handleBlur: () => void; // call on input blur
-  ref: (el: HTMLElement | null) => void; // attach to the root input element
+  focusRef: (el: HTMLElement | null) => void; // attach to the element to focus on errors
 }
 ```
 
-Always attach `ref` to enable `focusFirstError` on submit.
+Attach `focusRef` to the element that should receive focus (for a group of radios or checkboxes, the first one) so the field can be focused when it has an error.
 
 ## Validate a FieldState Manually
 
@@ -403,7 +403,7 @@ setItems((prev) => [...prev, { id: nextId++, state: createFieldState("") }]);
           value={props.value}
           onChange={(e) => props.handleChange(e.target.value)}
           onBlur={props.handleBlur}
-          ref={props.ref}
+          ref={props.focusRef}
         />
       )}
     </Field>

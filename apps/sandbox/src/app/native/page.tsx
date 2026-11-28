@@ -51,7 +51,7 @@ export default function Page() {
               value={props.value}
               onChange={(e) => props.handleChange(e.target.value)}
               onBlur={props.handleBlur}
-              ref={props.ref}
+              ref={props.focusRef}
               className="border"
               autoComplete="new-password" // disable browser autocomplete
               aria-describedby={"email-error"}
@@ -89,7 +89,7 @@ export default function Page() {
               value={props.value}
               onChange={(e) => props.handleChange(e.target.value)}
               onBlur={props.handleBlur}
-              ref={props.ref}
+              ref={props.focusRef}
               className="border"
               autoComplete="new-password" // disable browser autocomplete
               aria-describedby={"password-error"}
@@ -129,7 +129,7 @@ export default function Page() {
               value={props.value}
               onChange={(e) => props.handleChange(e.target.value)}
               onBlur={props.handleBlur}
-              ref={props.ref}
+              ref={props.focusRef}
               className="border"
               aria-describedby={"repeatPassword-error"}
               aria-invalid={!props.isValid}
@@ -172,7 +172,7 @@ export default function Page() {
                   checked={props.value === option}
                   onChange={() => props.handleChange(option)}
                   onBlur={props.handleBlur}
-                  ref={i === 0 ? props.ref : null}
+                  ref={i === 0 ? props.focusRef : null}
                 />
                 {option.charAt(0).toUpperCase() + option.slice(1)}
               </label>
@@ -218,7 +218,7 @@ export default function Page() {
                     }
                   }}
                   onBlur={props.handleBlur}
-                  ref={i === 0 ? props.ref : null}
+                  ref={i === 0 ? props.focusRef : null}
                   aria-describedby={"notifications-error"}
                   aria-invalid={!props.isValid}
                 />
@@ -254,7 +254,7 @@ export default function Page() {
                 checked={props.value}
                 onChange={(e) => props.handleChange(e.target.checked)}
                 onBlur={props.handleBlur}
-                ref={props.ref}
+                ref={props.focusRef}
                 aria-describedby={"acceptTerms-error"}
                 aria-invalid={!props.isValid}
                 id={"acceptTerms"}

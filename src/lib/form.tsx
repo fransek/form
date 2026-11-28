@@ -121,7 +121,7 @@ export function Form({
         // cleared and the fields are marked touched before `onSubmit` runs.
         const results = getFields().map((field) => ({
           isValid: field.commit(),
-          ref: field.getRef(),
+          element: field.getFocusElement(),
         }));
 
         if (!validationResults.every(Boolean)) {
@@ -156,7 +156,7 @@ export function Form({
     focusFirstError(
       getFields().map((field) => ({
         isValid: field.isValid(),
-        ref: field.getRef(),
+        element: field.getFocusElement(),
       })),
       scrollOffset,
     );

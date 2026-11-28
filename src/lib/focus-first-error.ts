@@ -1,13 +1,13 @@
 export function focusFirstError(
   results: {
     isValid: boolean;
-    ref: HTMLElement | null;
+    element: HTMLElement | null;
   }[],
   scrollOffset: number,
 ) {
   const firstInvalidField = results
-    .filter((field) => !field.isValid && field.ref)
-    .map((field) => field.ref!)
+    .filter((field) => !field.isValid && field.element)
+    .map((field) => field.element!)
     .sort((a, b) =>
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1,
     )

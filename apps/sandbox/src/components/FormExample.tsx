@@ -71,7 +71,7 @@ export function FormExample() {
             onValueChange={props.handleChange}
             onBlur={props.handleBlur}
             value={props.value}
-            ref={props.ref}
+            ref={props.focusRef}
             isValidating={props.isValidating}
             isValidatingMessage="Checking availability..."
           />
@@ -92,7 +92,7 @@ export function FormExample() {
             onValueChange={props.handleChange}
             onBlur={props.handleBlur}
             value={props.value}
-            ref={props.ref}
+            ref={props.focusRef}
             isValidating={props.isValidating}
           />
         )}
@@ -112,7 +112,7 @@ export function FormExample() {
             value={props.value}
             isValidating={props.isValidating}
           >
-            <Radio value="bug" label="Bug" ref={props.ref} />
+            <Radio value="bug" label="Bug" ref={props.focusRef} />
             <Radio value="feature" label="Feature" />
             <Radio value="improvement" label="Improvement" />
           </RadioGroup>
@@ -143,7 +143,7 @@ export function FormExample() {
             onValueChange={props.handleChange}
             onBlur={props.handleBlur}
             value={props.value}
-            ref={props.ref}
+            ref={props.focusRef}
             isValidating={props.isValidating}
           />
         )}
@@ -167,7 +167,7 @@ export function FormExample() {
               onValueChange={props.handleChange}
               onBlur={props.handleBlur}
               value={props.value}
-              ref={props.ref}
+              ref={props.focusRef}
               isValidating={props.isValidating}
               format={dateFormat}
               calendarProps={{
@@ -192,7 +192,7 @@ export function FormExample() {
               onValueChange={props.handleChange}
               onBlur={props.handleBlur}
               value={props.value}
-              ref={props.ref}
+              ref={props.focusRef}
               isValidating={props.isValidating}
               format={dateFormat}
               calendarProps={{
@@ -220,7 +220,7 @@ export function FormExample() {
             value={props.value}
             isValidating={props.isValidating}
           >
-            <Checkbox value="alice" label="Alice" ref={props.ref} />
+            <Checkbox value="alice" label="Alice" ref={props.focusRef} />
             <Checkbox value="bob" label="Bob" />
             <Checkbox value="charlie" label="Charlie" />
           </CheckboxGroup>
@@ -242,7 +242,7 @@ export function FormExample() {
             onCheckedChange={props.handleChange}
             onBlur={props.handleBlur}
             checked={props.value}
-            ref={props.ref}
+            ref={props.focusRef}
             isValidating={props.isValidating}
           />
         )}
