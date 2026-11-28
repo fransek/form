@@ -1,3 +1,5 @@
+import { tw } from "@fransek/ui/utils";
+
 export const genderOptions = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
@@ -25,7 +27,7 @@ export type FavoriteFruitOption =
   | null;
 
 export const priorities = [
-  { value: "low", label: "Low", className: "bg-success-foreground" },
-  { value: "medium", label: "Medium", className: "bg-warning-foreground" },
-  { value: "high", label: "High", className: "bg-error-foreground" },
+  { value: "low", label: "Low", className: tw("bg-success-fg") },
+  { value: "medium", label: "Medium", className: tw("bg-warning-fg") },
+  { value: "high", label: "High", className: tw("bg-danger-fg") },
 ] as const;
