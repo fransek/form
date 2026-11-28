@@ -100,8 +100,6 @@ export type ValidationMode =
 
 /** Props for the {@link Field} component. */
 export interface FieldProps<T> {
-  /** Identifies the field in the `errors` returned from the {@link Form} `onSubmit` handler. */
-  name?: string;
   /** The current state of the field, created with {@link createFieldState}. */
   state: FieldState<T>;
   /** Render function that receives field state and event handlers. */
@@ -110,6 +108,15 @@ export interface FieldProps<T> {
   onChange: (newState: FieldState<T>) => void;
   /** Validator functions to run on various field events. */
   validation?: Validation<T>;
+  /**
+   * An error for this field produced while handling a submit, e.g. returned by
+   * the server in the {@link Form} `onSubmit` handler.
+   *
+   * Shown when the field has no client-side error, and makes the field invalid.
+   * Hidden once the value changes, and shown again after the next `onSubmit`
+   * settles. Submit-time validation ignores it, so the server can re-check.
+   */
+  submitError?: React.ReactNode;
   /** Overrides the validation mode set on the parent {@link Form}. Defaults to `"touchedAndDirty"`. */
   validationMode?: ValidationMode;
   /** Debounce delay in milliseconds for async validators. Overrides the value set on the parent {@link Form}. Defaults to `500`. */
@@ -141,26 +148,18 @@ export interface FormProps extends Omit<
   /** Offset in pixels to apply when scrolling to the first invalid field. Defaults to `100`. */
   scrollOffset?: number;
   /**
-   * Called on submit once every registered field has passed validation. If any
-   * field is invalid, this is not called and the errors are shown instead.
+   * Called on submit only if every registered field passes validation, like a
+   * native `<form>` that doesn't fire `submit` while constraint validation fails.
+   * If any field is invalid, the errors are shown instead. `preventDefault` has
+   * already been called on the event.
    *
-   * Return `{ errors }` to show errors from the server on the fields with matching
-   * `name` props. May be async; the form's `isSubmitting` aggregate state is
-   * `true` from submit until validation and the returned promise settle.
+   * To show errors produced while handling the submit (e.g. from the server),
+   * pass them to each field's `submitError`; the first field that is invalid
+   * once the handler settles is focused. May be async; the form's
+   * `isSubmitting` aggregate state is `true` from submit until validation and
+   * the returned promise settle.
    */
   onSubmit?: (
-    context: SubmitContext,
-  ) => SubmitResult | void | Promise<SubmitResult | void>;
-}
-
-/** Context passed to the {@link Form} `onSubmit` handler. */
-export interface SubmitContext {
-  /** The submit event. `preventDefault` has already been called. */
-  event: React.SubmitEvent<HTMLFormElement>;
-}
-
-/** Value an {@link Form} `onSubmit` handler may return. */
-export interface SubmitResult {
-  /** Error messages keyed by field `name`. Falsy messages are ignored. */
-  errors?: Partial<Record<string, React.ReactNode>>;
+    event: React.SubmitEvent<HTMLFormElement>,
+  ) => void | Promise<void>;
 }

@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useRef } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { focusFirstError } from "./focus-first-error";
 import { computeAggregate, EMPTY_AGGREGATE } from "./form-aggregate";
 import {
@@ -13,8 +19,9 @@ import { FieldFlags, FormAggregateState, FormProps } from "./types";
  * A form component that provides context for coordinating field validation.
  *
  * Wraps a native `<form>` element. On submit it validates every registered
- * field and calls `onSubmit` only if they all pass. Errors returned from
- * `onSubmit` are shown on the fields with matching `name` props.
+ * field and calls `onSubmit` only if they all pass. If a field is invalid once
+ * `onSubmit` settles (e.g. because it set a `submitError`), the first one is
+ * focused.
  */
 export function Form({
   onSubmit,
@@ -89,6 +96,9 @@ export function Form({
     [emit],
   );
 
+  const pendingFocusRef = useRef(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+
   const getFields = useCallback(
     () => Array.from(fieldsRef.current.values()),
     [],
@@ -121,23 +131,15 @@ export function Form({
           return;
         }
 
-        const errors = (await onSubmit?.({ event }))?.errors;
-        if (!errors) {
-          return;
-        }
+        await onSubmit?.(event);
 
-        const errorResults = getFields().flatMap((field) => {
-          const name = field.getName();
-          const errorMessage = name === undefined ? undefined : errors[name];
-          if (!errorMessage) {
-            return [];
-          }
-          field.setSubmitError(errorMessage);
-          return [{ isValid: false, ref: field.getRef() }];
-        });
+        getFields().forEach((field) => field.restoreSubmitError());
 
         if (shouldFocusFirstError) {
-          focusFirstError(errorResults, scrollOffset);
+          // Submit errors set by `onSubmit` only reach the fields once the
+          // parent re-renders, so focus after the next commit.
+          pendingFocusRef.current = true;
+          setFocusRequest((count) => count + 1);
         }
       } finally {
         setIsSubmitting(false);
@@ -145,6 +147,20 @@ export function Form({
     },
     [onSubmit, getFields, setIsSubmitting, shouldFocusFirstError, scrollOffset],
   );
+
+  useEffect(() => {
+    if (!pendingFocusRef.current) {
+      return;
+    }
+    pendingFocusRef.current = false;
+    focusFirstError(
+      getFields().map((field) => ({
+        isValid: field.isValid(),
+        ref: field.getRef(),
+      })),
+      scrollOffset,
+    );
+  }, [focusRequest, getFields, scrollOffset]);
 
   const contextValue = useMemo<FormContextValue>(
     () => ({

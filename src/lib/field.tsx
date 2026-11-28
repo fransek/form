@@ -1,4 +1,11 @@
-import { ReactNode, useCallback, useEffect, useId, useRef } from "react";
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   DependenciesByHook,
   DependencyValidationHook,
@@ -36,9 +43,9 @@ export function Field<T>(props: FieldProps<T>) {
   } = useFormContext();
 
   const {
-    name,
     children,
     state,
+    submitError,
     onChange,
     validation,
     debounceMs = formDebounceMs ?? 500,
@@ -60,7 +67,6 @@ export function Field<T>(props: FieldProps<T>) {
   const fieldRef = useRef<HTMLElement | null>(null);
   const id = useId();
   const validationRef = useRef(validation);
-  const nameRef = useRef(name);
   const skipAsyncValidationOnSubmitRef = useRef(skipAsyncValidationOnSubmit);
 
   const updateState = useCallback(
@@ -72,9 +78,21 @@ export function Field<T>(props: FieldProps<T>) {
 
   const updateStateRef = useRef(updateState);
 
+  // Hides `submitError` once the value changes. Cleared after the form's
+  // `onSubmit` settles, so a new (or repeated) submit error is shown.
+  const [isSubmitErrorDismissed, setIsSubmitErrorDismissed] = useState(false);
+  if (!submitError && isSubmitErrorDismissed) {
+    setIsSubmitErrorDismissed(false);
+  }
+  const activeSubmitError = isSubmitErrorDismissed ? undefined : submitError;
+  const isValidWithSubmitError = state.isValid && !activeSubmitError;
+  const isValidWithSubmitErrorRef = useRef(isValidWithSubmitError);
+  const hasActiveSubmitErrorRef = useRef(Boolean(activeSubmitError));
+
   stateRef.current = state;
+  isValidWithSubmitErrorRef.current = isValidWithSubmitError;
+  hasActiveSubmitErrorRef.current = Boolean(activeSubmitError);
   validationRef.current = validation;
-  nameRef.current = name;
   updateStateRef.current = updateState;
   skipAsyncValidationOnSubmitRef.current = skipAsyncValidationOnSubmit;
 
@@ -112,24 +130,24 @@ export function Field<T>(props: FieldProps<T>) {
       return pending.isValid;
     }
 
-    function setSubmitError(errorMessage: ReactNode) {
-      updateStateRef.current({ errorMessage, isValid: false });
-    }
-
     function getRef() {
       return fieldRef.current;
     }
 
-    function getName() {
-      return nameRef.current;
+    function isValid() {
+      return isValidWithSubmitErrorRef.current;
+    }
+
+    function restoreSubmitError() {
+      setIsSubmitErrorDismissed(false);
     }
 
     registerField(id, {
       getRef,
-      getName,
+      isValid,
       validate: validateField,
       commit,
-      setSubmitError,
+      restoreSubmitError,
     });
 
     return () => {
@@ -139,7 +157,7 @@ export function Field<T>(props: FieldProps<T>) {
 
   useEffect(() => {
     reportFieldState?.(id, {
-      isValid: state.isValid,
+      isValid: isValidWithSubmitError,
       isTouched: state.isTouched,
       isDirty: state.isDirty,
       isValidating: state.isValidating,
@@ -147,7 +165,7 @@ export function Field<T>(props: FieldProps<T>) {
   }, [
     reportFieldState,
     id,
-    state.isValid,
+    isValidWithSubmitError,
     state.isTouched,
     state.isDirty,
     state.isValidating,
@@ -297,6 +315,10 @@ export function Field<T>(props: FieldProps<T>) {
   }
 
   function handleChange(value: T) {
+    if (hasActiveSubmitErrorRef.current) {
+      setIsSubmitErrorDismissed(true);
+    }
+
     if (validationTimeoutRef.current) {
       clearValidationTimeout();
     }
@@ -400,6 +422,8 @@ export function Field<T>(props: FieldProps<T>) {
 
   return children({
     ...state,
+    errorMessage: state.errorMessage || activeSubmitError,
+    isValid: isValidWithSubmitError,
     handleChange,
     handleBlur,
     ref,

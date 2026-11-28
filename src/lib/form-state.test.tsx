@@ -242,7 +242,7 @@ describe("FormState", () => {
     const user = userEvent.setup();
     let resolveSubmit: () => void = () => {};
     const onSubmit = vi.fn(
-      ({ event }: { event: React.FormEvent }) =>
+      (event: React.FormEvent) =>
         new Promise<void>((resolve) => {
           event.preventDefault();
           resolveSubmit = resolve;
@@ -271,7 +271,7 @@ describe("FormState", () => {
   it("does not strand isSubmitting for a sync onSubmit", async () => {
     const user = userEvent.setup();
     render(
-      <Form onSubmit={({ event }) => event.preventDefault()}>
+      <Form onSubmit={(event) => event.preventDefault()}>
         <button type="submit">submit</button>
         <AggregateProbe />
       </Form>,

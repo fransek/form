@@ -31,32 +31,34 @@ import { useState } from "react";
 import { submitForm } from "../lib/server-simulator";
 import { Subtasks } from "./Subtasks";
 
+type ServerErrors = Awaited<ReturnType<typeof submitForm>>["errors"];
+
 export function FormExample() {
   const [formData, setFormData] = useState(initialFormData);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [serverErrors, setServerErrors] = useState<ServerErrors>({});
 
   return (
     <Form
       className="mx-2 flex flex-col gap-4 rounded-lg border p-6"
       onSubmit={async () => {
         const response = await submitForm(formData);
-        if (!response.ok) {
-          return {
-            errors: Object.fromEntries(
-              response.errors.map(({ field, message }) => [field, message]),
-            ),
-          };
+        setServerErrors(response.errors);
+        if (response.ok) {
+          setDialogOpen(true);
         }
-        setDialogOpen(true);
       }}
-      onReset={() => setFormData(initialFormData)}
+      onReset={() => {
+        setFormData(initialFormData);
+        setServerErrors({});
+      }}
     >
       <h1 className="heading-lg">New Task</h1>
 
       <Field
-        name="summary"
         state={formData.summary}
         onChange={(summary) => setFormData((prev) => ({ ...prev, summary }))}
+        submitError={serverErrors.summary}
         validation={{
           onChange: validateSummary,
           onChangeAsync: validateSummaryAsync,

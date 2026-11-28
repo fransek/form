@@ -5,19 +5,20 @@ import { Select } from "./components/Select";
 
 export default function App() {
   const [formData, setFormData] = React.useState(initialFormData());
+  const [serverErrors, setServerErrors] = React.useState<
+    SubmitResponse["errors"]
+  >({});
 
   function reset() {
-    return setFormData(initialFormData());
+    setFormData(initialFormData());
+    setServerErrors({});
   }
 
   async function handleSubmit() {
     const response = await submit(formData);
+    setServerErrors(response.errors);
     if (!response.ok) {
-      return {
-        errors: Object.fromEntries(
-          response.errors.map(({ field, message }) => [field, message]),
-        ),
-      };
+      return;
     }
     alert("Form submitted!");
     reset();
@@ -26,9 +27,9 @@ export default function App() {
   return (
     <Form onSubmit={handleSubmit} onReset={reset}>
       <Field
-        name="name"
         state={formData.name}
         onChange={(name) => setFormData((state) => ({ ...state, name }))}
+        submitError={serverErrors.name}
         validation={{
           onChange: required,
           onChangeAsync: (val) =>
@@ -160,22 +161,22 @@ function required(value: unknown) {
   return value ? undefined : "Required";
 }
 
+type FormData = ReturnType<typeof initialFormData>;
+
 interface SubmitResponse {
   ok: boolean;
-  errors: { field: string; message: string }[];
+  errors: { name?: string };
 }
 
-async function submit(
-  formData: ReturnType<typeof initialFormData>,
-): Promise<SubmitResponse> {
-  const errors: { field: string; message: string }[] = [];
+async function submit(formData: FormData): Promise<SubmitResponse> {
+  const errors: SubmitResponse["errors"] = {};
 
   if (formData.name.value.toLowerCase() === "admin") {
-    errors.push({ field: "name", message: "This name is not allowed" });
+    errors.name = "This name is not allowed";
   }
 
   return delay({
-    ok: errors.length === 0,
+    ok: Object.keys(errors).length === 0,
     errors,
   });
 }

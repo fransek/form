@@ -187,9 +187,7 @@ the repeat-password field value itself stays the same.
 <Form
   onSubmit={async () => {
     const response = await save(formData);
-    if (!response.ok) {
-      return { errors: { email: "Email is already registered" } };
-    }
+    setServerErrors(response.ok ? {} : response.errors);
   }}
   validationMode="touchedAndDirty" // default for all fields
   debounceMs={500}                  // default async debounce for all fields
@@ -197,7 +195,11 @@ the repeat-password field value itself stays the same.
   focusFirstError                   // focus the first invalid field (default true)
   scrollOffset={100}                // scroll offset when focusing (default 100)
 >
-  <Field name="email" state={formData.email} onChange={/* ... */}>
+  <Field
+    state={formData.email}
+    onChange={/* ... */}
+    submitError={serverErrors.email} // see Server-side errors below
+  >
     {/* ... */}
   </Field>
 </Form>
@@ -214,28 +216,52 @@ state changes.
 
 - If any field is invalid, the errors are shown, the first invalid field is
   focused, and `onSubmit` is **not** called.
-- Otherwise the validation results are applied and `onSubmit` is called.
+- Otherwise the validation results are applied and `onSubmit` is called with
+  the submit event.
+
+Like a native `<form>`, which doesn't fire `submit` while constraint validation
+fails, `onSubmit` only runs when the form is valid.
 
 ### Server-side errors
 
-To show errors from the server, return `{ errors }` from `onSubmit`, keyed by
-the `name` prop of each `<Field>`. Each matching field is marked invalid with
-the message, and the first one is focused. Falsy messages and names with no
-matching field are ignored. As with any other error, the message is replaced by
-the field's own validation the next time it changes.
+Keep errors from the server (or any other check done while handling the
+submit) in your own state and pass them to each field's `submitError` prop. Type the state from your API response and a misspelled key
+is a compile error, including for nested fields such as list items.
 
 ```tsx
-onSubmit={async () => {
-  const response = await submitForm(formData);
-  if (!response.ok) {
-    return {
-      errors: Object.fromEntries(
-        response.errors.map(({ field, message }) => [field, message]),
-      ),
-    };
-  }
-}}
+const [serverErrors, setServerErrors] = useState<{ email?: string }>({});
+
+<Form
+  onSubmit={async () => {
+    const response = await save(formData);
+    setServerErrors(response.ok ? {} : response.errors);
+  }}
+  onReset={() => {
+    setFormData(initialFormData);
+    setServerErrors({});
+  }}
+>
+  <Field
+    state={formData.email}
+    onChange={/* ... */}
+    submitError={serverErrors.email}
+  >
+    {/* ... */}
+  </Field>
+</Form>;
 ```
+
+A submit error:
+
+- is shown as the field's `errorMessage` when there is no client-side error,
+  and makes the field invalid (also in [aggregate state](#aggregate-form-state));
+- is hidden once the field's value changes, and shown again after the next
+  `onSubmit` settles, so a repeated error from the server reappears;
+- is ignored by submit-time validation, so the form still calls `onSubmit` and
+  the server can re-check.
+
+Once `onSubmit` settles, `<Form>` focuses the first invalid field (unless
+`focusFirstError` is `false`).
 
 Validation results are applied before `onSubmit` runs, so resetting form state
 inside `onSubmit` (e.g. after a successful submit) is not overwritten. Submitting again while a submit is in progress is ignored.

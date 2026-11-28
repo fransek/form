@@ -10,8 +10,6 @@ export type {
   FormAggregateState,
   FormProps,
   FormStateProps,
-  SubmitContext,
-  SubmitResult,
   SyncValidator,
   Validation,
   ValidationMode,

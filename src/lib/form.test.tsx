@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Field } from "./field";
 import { Form } from "./form";
+import { FormState } from "./form-state";
 import { FormProps, Validation } from "./types";
 import { createFieldState } from "./validation";
 
@@ -16,12 +17,10 @@ function deferred<T>() {
 }
 
 function TestInput({
-  name,
-  testId = name ?? "input",
+  testId = "input",
   validation,
   debounceMs = 10,
 }: {
-  name?: string;
   testId?: string;
   validation?: Validation<string>;
   debounceMs?: number;
@@ -29,7 +28,6 @@ function TestInput({
   const [state, setState] = useState(createFieldState(""));
   return (
     <Field
-      name={name}
       state={state}
       onChange={setState}
       validation={validation}
@@ -91,8 +89,8 @@ describe("Form", () => {
     const { submit } = renderForm(
       { onSubmit },
       <>
-        <TestInput name="a" validation={{ onSubmit: onFieldSubmit }} />
-        <TestInput name="b" validation={{ onSubmit: onFieldSubmit }} />
+        <TestInput testId="a" validation={{ onSubmit: onFieldSubmit }} />
+        <TestInput testId="b" validation={{ onSubmit: onFieldSubmit }} />
       </>,
     );
 
@@ -100,7 +98,7 @@ describe("Form", () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onFieldSubmit).toHaveBeenCalledTimes(2);
-    expect(onSubmit.mock.calls[0][0].event.defaultPrevented).toBe(true);
+    expect(onSubmit.mock.calls[0][0].defaultPrevented).toBe(true);
   });
 
   it("should not call onSubmit and should show errors when a field is invalid", async () => {
@@ -108,8 +106,8 @@ describe("Form", () => {
     const { submit } = renderForm(
       { onSubmit },
       <>
-        <TestInput name="a" />
-        <TestInput name="b" validation={{ onSubmit: required }} />
+        <TestInput testId="a" />
+        <TestInput testId="b" validation={{ onSubmit: required }} />
       </>,
     );
 
@@ -128,9 +126,9 @@ describe("Form", () => {
     const { submit } = renderForm(
       {},
       <>
-        <TestInput name="a" />
-        <TestInput name="b" validation={{ onSubmit: required }} />
-        <TestInput name="c" validation={{ onSubmit: required }} />
+        <TestInput testId="a" />
+        <TestInput testId="b" validation={{ onSubmit: required }} />
+        <TestInput testId="c" validation={{ onSubmit: required }} />
       </>,
     );
 
@@ -143,7 +141,7 @@ describe("Form", () => {
   it("should not focus or scroll when focusFirstError is false", async () => {
     const { submit } = renderForm(
       { focusFirstError: false },
-      <TestInput name="a" validation={{ onSubmit: required }} />,
+      <TestInput testId="a" validation={{ onSubmit: required }} />,
     );
 
     await submit();
@@ -158,50 +156,207 @@ describe("Form", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
   });
 
-  it("should show errors returned from onSubmit on fields with matching names", async () => {
-    const { submit } = renderForm(
-      {
-        onSubmit: async () => ({
-          errors: { b: "Taken", c: undefined, unknown: "Ignored" },
-        }),
-      },
-      <>
-        <TestInput name="a" />
-        <TestInput name="b" />
-        <TestInput name="c" />
-        <TestInput testId="unnamed" />
-      </>,
+  type Key = "a" | "b" | "c";
+
+  function ServerErrorForm({
+    respond,
+    focusFirstError,
+  }: {
+    respond: (data: Record<Key, string>) => Partial<Record<Key, string>>;
+    focusFirstError?: boolean;
+  }) {
+    const [formData, setFormData] = useState({
+      a: createFieldState(""),
+      b: createFieldState(""),
+      c: createFieldState(""),
+    });
+    const [serverErrors, setServerErrors] = useState<
+      Partial<Record<Key, string>>
+    >({});
+    return (
+      <Form
+        focusFirstError={focusFirstError}
+        onSubmit={async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          setServerErrors(
+            respond({
+              a: formData.a.value,
+              b: formData.b.value,
+              c: formData.c.value,
+            }),
+          );
+        }}
+      >
+        {(["a", "b", "c"] as const).map((key) => (
+          <Field
+            key={key}
+            state={formData[key]}
+            onChange={(field) =>
+              setFormData((prev) => ({ ...prev, [key]: field }))
+            }
+            submitError={serverErrors[key]}
+            validation={{
+              onChange: (value) =>
+                value === "bad" ? "Client error" : undefined,
+            }}
+            validationMode="dirty"
+          >
+            {({ value, handleChange, ref, errorMessage, isValid }) => (
+              <input
+                data-testid={key}
+                value={value}
+                ref={ref}
+                onChange={(e) => handleChange(e.target.value)}
+                data-errormessage={errorMessage}
+                data-isvalid={isValid}
+              />
+            )}
+          </Field>
+        ))}
+        <FormState>
+          {({ isValid }) => (
+            <output data-testid="form-valid">{String(isValid)}</output>
+          )}
+        </FormState>
+        <button type="submit">Submit</button>
+      </Form>
+    );
+  }
+
+  const clickSubmit = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: "Submit" }));
+
+  it("should show server errors set by onSubmit and focus the first one", async () => {
+    const user = userEvent.setup();
+    render(<ServerErrorForm respond={() => ({ c: "Too long", b: "Taken" })} />);
+
+    await clickSubmit(user);
+
+    await waitFor(() => expect(screen.getByTestId("b")).toHaveFocus());
+    expect(screen.getByTestId("b")).toHaveAttribute(
+      "data-errormessage",
+      "Taken",
+    );
+    expect(screen.getByTestId("b")).toHaveAttribute("data-isvalid", "false");
+    expect(screen.getByTestId("c")).toHaveAttribute(
+      "data-errormessage",
+      "Too long",
+    );
+    expect(screen.getByTestId("a")).not.toHaveAttribute("data-errormessage");
+    expect(screen.getByTestId("form-valid")).toHaveTextContent("false");
+  });
+
+  it("should not move focus when onSubmit sets no server errors", async () => {
+    const user = userEvent.setup();
+    render(<ServerErrorForm respond={() => ({})} />);
+    const button = screen.getByRole("button", { name: "Submit" });
+
+    await user.click(button);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(button).toHaveFocus();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("should not focus server errors when focusFirstError is false", async () => {
+    const user = userEvent.setup();
+    render(
+      <ServerErrorForm
+        respond={() => ({ a: "Taken" })}
+        focusFirstError={false}
+      />,
     );
 
-    await submit();
+    await clickSubmit(user);
 
     await waitFor(() =>
-      expect(screen.getByTestId("b")).toHaveAttribute(
+      expect(screen.getByTestId("a")).toHaveAttribute(
         "data-errormessage",
         "Taken",
       ),
     );
-    expect(screen.getByTestId("b")).toHaveFocus();
-    for (const id of ["a", "c", "unnamed"]) {
-      expect(screen.getByTestId(id)).not.toHaveAttribute("data-errormessage");
-    }
+    expect(screen.getByTestId("a")).not.toHaveFocus();
   });
 
-  it("should clear a returned error when the field changes", async () => {
-    const { user, submit } = renderForm(
-      { onSubmit: () => ({ errors: { a: "Taken" } }) },
-      <TestInput name="a" validation={{ onChange: required }} />,
-    );
+  it("should hide a server error once the value changes", async () => {
+    const user = userEvent.setup();
+    render(<ServerErrorForm respond={() => ({ a: "Taken" })} />);
     const input = screen.getByTestId("a");
-    await user.type(input, "x");
 
-    await submit();
+    await clickSubmit(user);
     await waitFor(() =>
       expect(input).toHaveAttribute("data-errormessage", "Taken"),
     );
 
-    await user.type(input, "y");
+    await user.type(input, "x");
     expect(input).not.toHaveAttribute("data-errormessage");
+    expect(input).toHaveAttribute("data-isvalid", "true");
+    expect(screen.getByTestId("form-valid")).toHaveTextContent("true");
+  });
+
+  it("should prefer client errors over server errors", async () => {
+    const user = userEvent.setup();
+    render(<ServerErrorForm respond={() => ({ a: "Taken" })} />);
+    const input = screen.getByTestId("a");
+
+    await user.type(input, "ba");
+    await clickSubmit(user);
+    await waitFor(() =>
+      expect(input).toHaveAttribute("data-errormessage", "Taken"),
+    );
+
+    await user.type(input, "d");
+    expect(input).toHaveAttribute("data-errormessage", "Client error");
+  });
+
+  it("should show a repeated server error again after the next submit", async () => {
+    const user = userEvent.setup();
+    render(<ServerErrorForm respond={() => ({ a: "Taken" })} />);
+    const input = screen.getByTestId("a");
+
+    await clickSubmit(user);
+    await waitFor(() =>
+      expect(input).toHaveAttribute("data-errormessage", "Taken"),
+    );
+    await user.type(input, "x");
+    expect(input).not.toHaveAttribute("data-errormessage");
+
+    await clickSubmit(user);
+    await waitFor(() =>
+      expect(input).toHaveAttribute("data-errormessage", "Taken"),
+    );
+  });
+
+  it("should not bring back a dismissed server error when client validation fails", async () => {
+    const user = userEvent.setup();
+    const respond = vi.fn(() => ({ a: "Taken" }));
+    render(<ServerErrorForm respond={respond} />);
+    const a = screen.getByTestId("a");
+
+    await clickSubmit(user);
+    await waitFor(() =>
+      expect(a).toHaveAttribute("data-errormessage", "Taken"),
+    );
+    await user.type(a, "x");
+    await user.type(screen.getByTestId("b"), "bad");
+
+    await clickSubmit(user);
+
+    await waitFor(() => expect(screen.getByTestId("b")).toHaveFocus());
+    expect(respond).toHaveBeenCalledTimes(1);
+    expect(a).not.toHaveAttribute("data-errormessage");
+  });
+
+  it("should call onSubmit even while a server error is shown", async () => {
+    const user = userEvent.setup();
+    const respond = vi.fn(() => ({ a: "Taken" }));
+    render(<ServerErrorForm respond={respond} />);
+
+    await clickSubmit(user);
+    await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
+    await clickSubmit(user);
+
+    await waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
   });
 
   it("should not overwrite state reset inside onSubmit", async () => {
