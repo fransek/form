@@ -16,7 +16,7 @@ export function Subtasks({ formData, setFormData }: SubtasksProps) {
   return (
     <fieldset className="bg-card/50 flex flex-col gap-4 rounded-lg border p-4">
       <legend className="sr-only">Subtasks</legend>
-      <h2 aria-hidden className="heading-6">
+      <h2 aria-hidden className="heading-xs">
         Subtasks
       </h2>
       {formData.subtasks.map((subtask, index) => (

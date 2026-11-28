@@ -56,7 +56,7 @@ export function FormExample() {
       }}
       onReset={() => setFormData(initialFormData)}
     >
-      <h1 className="heading-2">New Task</h1>
+      <h1 className="heading-lg">New Task</h1>
 
       <Field
         state={formData.summary}
