@@ -9,11 +9,10 @@ import {
   validatePriority,
   validateStartDate,
   validateSummary,
-  validateSummaryAfterSubmit,
   validateSummaryAsync,
   validateType,
 } from "@/lib/validation";
-import { Field, Form } from "@fransek/form";
+import { Field, Form, FormState } from "@fransek/form";
 import {
   Checkbox,
   CheckboxGroup,
@@ -28,43 +27,41 @@ import { Button } from "@fransek/ui/button";
 import { Input } from "@fransek/ui/input";
 import { Select } from "@fransek/ui/select";
 import { Textarea } from "@fransek/ui/textarea";
-import { useRef, useState } from "react";
-import { ServerResponse, submitForm } from "../lib/server-simulator";
+import { useState } from "react";
+import { submitForm } from "../lib/server-simulator";
 import { Subtasks } from "./Subtasks";
 
+type ServerErrors = Awaited<ReturnType<typeof submitForm>>["errors"];
+
 export function FormExample() {
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState(initialFormData);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const responseRef = useRef<ServerResponse | null>(null);
+  const [serverErrors, setServerErrors] = useState<ServerErrors>({});
 
   return (
     <Form
       className="mx-2 flex flex-col gap-4 rounded-lg border p-6"
-      onSubmit={async ({ event, validate, commit }) => {
-        event.preventDefault();
-        setIsSubmitting(true);
-        const isValid = await validate();
-        if (isValid) {
-          responseRef.current = await submitForm(formData);
-          if (responseRef.current.ok) {
-            setDialogOpen(true);
-          }
+      onSubmit={async () => {
+        const response = await submitForm(formData);
+        setServerErrors(response.errors);
+        if (response.ok) {
+          setDialogOpen(true);
         }
-        commit();
-        setIsSubmitting(false);
       }}
-      onReset={() => setFormData(initialFormData)}
+      onReset={() => {
+        setFormData(initialFormData);
+        setServerErrors({});
+      }}
     >
       <h1 className="heading-lg">New Task</h1>
 
       <Field
         state={formData.summary}
         onChange={(summary) => setFormData((prev) => ({ ...prev, summary }))}
+        submitError={serverErrors.summary}
         validation={{
           onChange: validateSummary,
           onChangeAsync: validateSummaryAsync,
-          onCommit: () => validateSummaryAfterSubmit(responseRef.current),
         }}
       >
         {(props) => (
@@ -255,9 +252,13 @@ export function FormExample() {
         <Button variant="secondary" type="reset">
           Reset
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Creating..." : "Create Task"}
-        </Button>
+        <FormState>
+          {({ isSubmitting }) => (
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Creating..." : "Create Task"}
+            </Button>
+          )}
+        </FormState>
       </div>
 
       <Dialog

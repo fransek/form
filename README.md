@@ -38,12 +38,9 @@ export function MyForm() {
 
   return (
     <Form
-      onSubmit={async ({ event, validate, commit }) => {
-        event.preventDefault();
-        if (await validate()) {
-          console.log("submitted:", name.value);
-        }
-        commit();
+      onSubmit={() => {
+        // Only called once every field is valid.
+        console.log("submitted:", name.value);
       }}
     >
       <Field
@@ -188,32 +185,91 @@ the repeat-password field value itself stays the same.
 
 ```tsx
 <Form
-  onSubmit={async ({ event, validate, commit }) => {
-    event.preventDefault();
-    const isValid = await validate();
-    if (isValid) { /* ... */ }
-    commit({ focusFirstError: true, scrollOffset: 100 });
+  onSubmit={async () => {
+    const response = await save(formData);
+    setServerErrors(response.ok ? {} : response.errors);
   }}
   validationMode="touchedAndDirty" // default for all fields
   debounceMs={500}                  // default async debounce for all fields
   skipAsyncValidationOnSubmit       // optional default for all fields
+  focusFirstError                   // focus the first invalid field (default true)
+  scrollOffset={100}                // scroll offset when focusing (default 100)
 >
+  <Field
+    state={formData.email}
+    onChange={/* ... */}
+    submitError={serverErrors.email} // see Server-side errors below
+  >
+    {/* ... */}
+  </Field>
+</Form>
 ```
 
-`validate` evaluates every registered field using its `onChange`, `onBlur`, and
-`onSubmit` validators and returns whether they pass. By default it also runs
-`onChangeAsync` and `onBlurAsync`; set `skipAsyncValidationOnSubmit` on
-`<Form>` (default for all fields) or on a specific `<Field>` to skip those two
-async hooks during submit validation. `onSubmitAsync` still runs. Provide the
-matching `*Dependencies` array whenever a validator also depends on external
-state and should be revalidated when that state changes. `commit` then applies
-pending validation state updates, runs `onCommit`
-validators, and optionally focuses the first invalid field.
+On submit, `<Form>` calls `event.preventDefault()` and validates every
+registered field using its `onChange`, `onBlur`, and `onSubmit` validators. By
+default it also runs `onChangeAsync` and `onBlurAsync`; set
+`skipAsyncValidationOnSubmit` on `<Form>` (default for all fields) or on a
+specific `<Field>` to skip those two async hooks during submit validation.
+`onSubmitAsync` still runs. Provide the matching `*Dependencies` array whenever
+a validator also depends on external state and should be revalidated when that
+state changes.
 
-`onSubmit` may be async. When the handler returns a promise, the form's
-`isSubmitting` aggregate state (see [Aggregate Form State](#aggregate-form-state))
-is `true` while that promise is pending and resets to `false` when it settles —
-even if it rejects.
+- If any field is invalid, the errors are shown, the first invalid field is
+  focused, and `onSubmit` is **not** called.
+- Otherwise the validation results are applied and `onSubmit` is called with
+  the submit event.
+
+Like a native `<form>`, which doesn't fire `submit` while constraint validation
+fails, `onSubmit` only runs when the form is valid.
+
+### Server-side errors
+
+Keep errors from the server (or any other check done while handling the
+submit) in your own state and pass them to each field's `submitError` prop. Type the state from your API response and a misspelled key
+is a compile error, including for nested fields such as list items.
+
+```tsx
+const [serverErrors, setServerErrors] = useState<{ email?: string }>({});
+
+<Form
+  onSubmit={async () => {
+    const response = await save(formData);
+    setServerErrors(response.ok ? {} : response.errors);
+  }}
+  onReset={() => {
+    setFormData(initialFormData);
+    setServerErrors({});
+  }}
+>
+  <Field
+    state={formData.email}
+    onChange={/* ... */}
+    submitError={serverErrors.email}
+  >
+    {/* ... */}
+  </Field>
+</Form>;
+```
+
+A submit error:
+
+- is shown as the field's `errorMessage` when there is no client-side error,
+  and makes the field invalid (also in [aggregate state](#aggregate-form-state));
+- is hidden once the field's value changes, and shown again after the next
+  `onSubmit` settles, so a repeated error from the server reappears;
+- is ignored by submit-time validation, so the form still calls `onSubmit` and
+  the server can re-check.
+
+Once `onSubmit` settles, `<Form>` focuses the first invalid field (unless
+`focusFirstError` is `false`).
+
+Validation results are applied before `onSubmit` runs, so resetting form state
+inside `onSubmit` (e.g. after a successful submit) is not overwritten. Submitting again while a submit is in progress is ignored.
+
+`onSubmit` may be async. The form's `isSubmitting` aggregate state (see
+[Aggregate Form State](#aggregate-form-state)) is `true` from the moment the
+form is submitted until validation and the returned promise settle, even if it
+rejects.
 
 ## Aggregate Form State
 
@@ -225,12 +281,8 @@ aggregate changes — typing that doesn't flip a flag does not cause extra rende
 import { Field, Form, FormState } from "@fransek/form";
 
 <Form
-  onSubmit={async ({ event, validate, commit }) => {
-    event.preventDefault();
-    if (await validate()) {
-      await save(); // isSubmitting is true while this runs
-    }
-    commit();
+  onSubmit={async () => {
+    await save(); // isSubmitting is true while this runs
   }}
 >
   <Field state={name} onChange={setName} validation={{ onChange: required }}>
@@ -255,7 +307,7 @@ interface FormAggregateState {
   isTouched: boolean; // at least one field has been touched
   isDirty: boolean; // at least one field value has changed
   isValidating: boolean; // at least one field is running async validation
-  isSubmitting: boolean; // an async onSubmit handler is in flight
+  isSubmitting: boolean; // submit validation or an async onSubmit is in flight
   canSubmit: boolean; // isValid && !isSubmitting && !isValidating
 }
 ```

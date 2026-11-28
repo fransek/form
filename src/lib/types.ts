@@ -82,12 +82,6 @@ export interface Validation<T> {
   onSubmit?: SyncValidator<T>;
   /** Asynchronous validator to run when the form is submitted. */
   onSubmitAsync?: AsyncValidator<T>;
-  /** Synchronous validator to run when submit-time validation is committed.
-   *
-   * Runs when `commit` is called from `SubmitContext` in the `onSubmit` handler.
-   * Useful for validations that depend on a submission response.
-   */
-  onCommit?: SyncValidator<T>;
 }
 
 /**
@@ -114,6 +108,15 @@ export interface FieldProps<T> {
   onChange: (newState: FieldState<T>) => void;
   /** Validator functions to run on various field events. */
   validation?: Validation<T>;
+  /**
+   * An error for this field produced while handling a submit, e.g. returned by
+   * the server in the {@link Form} `onSubmit` handler.
+   *
+   * Shown when the field has no client-side error, and makes the field invalid.
+   * Hidden once the value changes, and shown again after the next `onSubmit`
+   * settles. Submit-time validation ignores it, so the server can re-check.
+   */
+  submitError?: React.ReactNode;
   /** Overrides the validation mode set on the parent {@link Form}. Defaults to `"touchedAndDirty"`. */
   validationMode?: ValidationMode;
   /** Debounce delay in milliseconds for async validators. Overrides the value set on the parent {@link Form}. Defaults to `500`. */
@@ -129,13 +132,6 @@ export type AsyncValidator<T> = (value: T) => Promise<React.ReactNode>;
 /** A synchronous or asynchronous validator function. */
 export type Validator<T> = SyncValidator<T> | AsyncValidator<T>;
 
-export interface CommitOptions {
-  /** If `true`, the first invalid field will be focused after validation. Defaults to `true`. */
-  focusFirstError?: boolean;
-  /** Additional offset in pixels to apply when scrolling to the first error. Defaults to `100`. */
-  scrollOffset?: number;
-}
-
 /** Props for the {@link Form} component. */
 export interface FormProps extends Omit<
   React.ComponentProps<"form">,
@@ -147,16 +143,23 @@ export interface FormProps extends Omit<
   debounceMs?: number;
   /** If `true`, submit-time validation skips `onChangeAsync` and `onBlurAsync` by default for all fields. */
   skipAsyncValidationOnSubmit?: boolean;
-  /** Callback invoked when the form is submitted. May be async; while the returned promise is pending, the form's `isSubmitting` aggregate state is `true`. */
-  onSubmit?: (context: SubmitContext) => void | Promise<void>;
+  /** If `true`, the first invalid field is focused after a failed submit. Defaults to `true`. */
+  focusFirstError?: boolean;
+  /** Offset in pixels to apply when scrolling to the first invalid field. Defaults to `100`. */
+  scrollOffset?: number;
+  /**
+   * Called on submit only if every registered field passes validation, like a
+   * native `<form>` that doesn't fire `submit` while constraint validation fails.
+   * If any field is invalid, the errors are shown instead. `preventDefault` has
+   * already been called on the event.
+   *
+   * To show errors produced while handling the submit (e.g. from the server),
+   * pass them to each field's `submitError`; the first field that is invalid
+   * once the handler settles is focused. May be async; the form's
+   * `isSubmitting` aggregate state is `true` from submit until validation and
+   * the returned promise settle.
+   */
+  onSubmit?: (
+    event: React.SubmitEvent<HTMLFormElement>,
+  ) => void | Promise<void>;
 }
-
-export type SubmitContext = {
-  event: React.SubmitEvent<HTMLFormElement>;
-  /** Runs submit-time validation for all registered fields without committing validation state changes. Returns `true` if all fields are valid. */
-  validate: () => Promise<boolean>;
-  /** Runs `onCommit` validations and commits pending validation state changes. */
-  commit: (options?: CommitOptions) => boolean;
-  /** Cancels any pending validation state changes. */
-  cancel: () => void;
-};

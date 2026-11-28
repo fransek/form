@@ -3,7 +3,6 @@ export { Form } from "./lib/form";
 export { FormState } from "./lib/form-state";
 export type {
   AsyncValidator,
-  CommitOptions,
   FieldFlags,
   FieldProps,
   FieldRenderProps,
@@ -11,7 +10,6 @@ export type {
   FormAggregateState,
   FormProps,
   FormStateProps,
-  SubmitContext,
   SyncValidator,
   Validation,
   ValidationMode,
