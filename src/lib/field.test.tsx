@@ -1,9 +1,9 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { vi } from "vitest";
 import { Field } from "./field";
-import { FormContext } from "./form-context";
+import { Form } from "./form";
 import {
   asyncMinLengthValidator,
   asyncSpecificValueValidator,
@@ -792,50 +792,21 @@ describe("Field", () => {
     });
   });
 
-  describe("form registration", () => {
-    const renderWithFormContext = (
+  describe("submit validation", () => {
+    const renderInForm = (
       validation?: Validation<string>,
       skipAsyncValidationOnSubmit?: boolean,
       fieldSkipAsyncValidationOnSubmit?: boolean,
     ) => {
-      const registrations: {
-        validate?: () => Promise<boolean>;
-        validateOnCommit?: () => boolean;
-        commit?: () => void;
-        cancel?: () => void;
-      } = {};
       const onChangeSpy = vi.fn();
+      const onSubmit = vi.fn();
       const TestField = () => {
         const [field, setField] = useState(createFieldState(""));
         return (
-          <FormContext.Provider
-            value={{
-              registerField: (_id, hooks) => {
-                registrations.validate = hooks.validate;
-                registrations.validateOnCommit = hooks.validateOnCommit;
-                registrations.commit = hooks.commit;
-                registrations.cancel = hooks.cancel;
-              },
-              deregisterField: () => {
-                registrations.validate = undefined;
-                registrations.validateOnCommit = undefined;
-                registrations.commit = undefined;
-                registrations.cancel = undefined;
-              },
-              reportFieldState: () => {},
-              subscribe: () => () => {},
-              getAggregateSnapshot: () => ({
-                isValid: true,
-                isTouched: false,
-                isDirty: false,
-                isValidating: false,
-                isSubmitting: false,
-                canSubmit: true,
-              }),
-              validationMode: "touchedAndDirty",
-              debounceMs: 0,
-              skipAsyncValidationOnSubmit,
-            }}
+          <Form
+            onSubmit={onSubmit}
+            focusFirstError={false}
+            skipAsyncValidationOnSubmit={skipAsyncValidationOnSubmit}
           >
             <Field<string>
               state={field}
@@ -847,34 +818,36 @@ describe("Field", () => {
               debounceMs={0}
               skipAsyncValidationOnSubmit={fieldSkipAsyncValidationOnSubmit}
             >
-              {({ handleChange, handleBlur, ref, value }) => (
+              {({ handleChange, handleBlur, ref, value, errorMessage }) => (
                 <input
                   data-testid="input"
                   ref={ref}
                   value={String(value)}
                   onChange={(e) => handleChange(e.target.value as string)}
                   onBlur={handleBlur}
+                  data-errormessage={errorMessage}
                 />
               )}
             </Field>
-          </FormContext.Provider>
+            <button type="submit">Submit</button>
+          </Form>
         );
       };
 
       const user = userEvent.setup();
       render(<TestField />);
       const input = screen.getByTestId("input") as HTMLInputElement;
+      const submit = () =>
+        user.click(screen.getByRole("button", { name: "Submit" }));
 
-      return { input, user, registrations, onChangeSpy };
+      return { input, user, submit, onChangeSpy, onSubmit };
     };
 
     it("should rerun onChange during submit when the value is unchanged", async () => {
       const onChange = vi.fn(() => undefined);
-      const { input, user, registrations, onChangeSpy } = renderWithFormContext(
-        {
-          onChange,
-        },
-      );
+      const { input, user, submit, onChangeSpy, onSubmit } = renderInForm({
+        onChange,
+      });
 
       await user.type(input, "abc");
       await user.tab();
@@ -882,13 +855,9 @@ describe("Field", () => {
       onChangeSpy.mockClear();
       onChange.mockClear();
 
-      let validationResult: boolean | undefined;
-      await act(async () => {
-        validationResult = await registrations.validate!();
-      });
-      await act(async () => registrations.commit?.());
+      await submit();
 
-      expect(validationResult).toBe(true);
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
       expect(onChange).toHaveBeenCalledWith("abc");
       expect(onChangeSpy).toHaveBeenCalledTimes(1);
       const committedState = onChangeSpy.mock.calls[0][0];
@@ -896,37 +865,30 @@ describe("Field", () => {
       expect(committedState.isValid).toBe(true);
     });
 
-    it("should run submit validation and commit pending result", async () => {
+    it("should run submit validation and commit the result once", async () => {
       const asyncSubmit = vi.fn(async () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
         return "Submit async error";
       });
-      const { input, user, registrations, onChangeSpy } = renderWithFormContext(
-        {
-          onSubmit: () => undefined,
-          onSubmitAsync: asyncSubmit,
-        },
-      );
+      const { input, user, submit, onChangeSpy, onSubmit } = renderInForm({
+        onSubmit: () => undefined,
+        onSubmitAsync: asyncSubmit,
+      });
 
       await user.type(input, "abc");
       await user.tab();
 
-      const callsBeforeValidate = onChangeSpy.mock.calls.length;
+      const callsBeforeSubmit = onChangeSpy.mock.calls.length;
 
-      let isValid: boolean | undefined;
-      await act(async () => {
-        isValid = await registrations.validate!();
-      });
-      expect(isValid).toBe(false);
+      await submit();
+
+      await waitFor(() =>
+        expectAttribute(input, "data-errormessage", "Submit async error"),
+      );
       expect(asyncSubmit).toHaveBeenCalledWith("abc");
-
-      await act(async () => registrations.commit?.());
-
-      expect(onChangeSpy.mock.calls.length).toBe(callsBeforeValidate + 1);
-      const committedState =
-        onChangeSpy.mock.calls[onChangeSpy.mock.calls.length - 1][0];
-      expect(committedState.errorMessage).toBe("Submit async error");
-      expect(committedState.isValid).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(onChangeSpy.mock.calls.length).toBe(callsBeforeSubmit + 1);
+      expect(onChangeSpy.mock.lastCall?.[0].isValid).toBe(false);
     });
 
     it("should rerun onChangeAsync and onBlurAsync during submit validation by default", async () => {
@@ -934,7 +896,12 @@ describe("Field", () => {
       const onBlurAsync = vi.fn(async () => "Blur async error");
       const onSubmit = vi.fn(() => undefined);
       const onSubmitAsync = vi.fn(async () => "Submit async error");
-      const { input, user, registrations } = renderWithFormContext({
+      const {
+        input,
+        user,
+        submit,
+        onSubmit: formOnSubmit,
+      } = renderInForm({
         onChangeAsync,
         onBlurAsync,
         onSubmit,
@@ -948,115 +915,53 @@ describe("Field", () => {
       onSubmit.mockClear();
       onSubmitAsync.mockClear();
 
-      let isValid: boolean | undefined;
-      await act(async () => {
-        isValid = await registrations.validate!();
-      });
+      await submit();
 
-      expect(isValid).toBe(false);
+      await waitFor(() => expect(onSubmitAsync).toHaveBeenCalledTimes(1));
       expect(onChangeAsync).toHaveBeenCalledWith("abc");
       expect(onBlurAsync).toHaveBeenCalledWith("abc");
       expect(onSubmit).toHaveBeenCalledTimes(1);
-      expect(onSubmitAsync).toHaveBeenCalledTimes(1);
+      expect(formOnSubmit).not.toHaveBeenCalled();
     });
 
-    it("should skip onChangeAsync and onBlurAsync during submit validation when field option is enabled", async () => {
-      const onChangeAsync = vi.fn(async () => "Change async error");
-      const onBlurAsync = vi.fn(async () => "Blur async error");
-      const onSubmitAsync = vi.fn(async () => undefined);
-      const { input, user, registrations } = renderWithFormContext(
-        {
-          onChangeAsync,
-          onBlurAsync,
-          onSubmit: () => undefined,
-          onSubmitAsync,
-        },
-        undefined,
-        true,
-      );
+    it.each([
+      ["field option", undefined, true],
+      ["form default", true, undefined],
+    ])(
+      "should skip onChangeAsync and onBlurAsync during submit validation when the %s is enabled",
+      async (_, formSkip, fieldSkip) => {
+        const onChangeAsync = vi.fn(async () => "Change async error");
+        const onBlurAsync = vi.fn(async () => "Blur async error");
+        const onSubmitAsync = vi.fn(async () => undefined);
+        const {
+          input,
+          user,
+          submit,
+          onSubmit: formOnSubmit,
+        } = renderInForm(
+          {
+            onChangeAsync,
+            onBlurAsync,
+            onSubmit: () => undefined,
+            onSubmitAsync,
+          },
+          formSkip,
+          fieldSkip,
+        );
 
-      await user.type(input, "abc");
-      await user.tab();
-      onChangeAsync.mockClear();
-      onBlurAsync.mockClear();
-      onSubmitAsync.mockClear();
+        await user.type(input, "abc");
+        await user.tab();
+        onChangeAsync.mockClear();
+        onBlurAsync.mockClear();
+        onSubmitAsync.mockClear();
 
-      let isValid: boolean | undefined;
-      await act(async () => {
-        isValid = await registrations.validate!();
-      });
+        await submit();
 
-      expect(isValid).toBe(true);
-      expect(onChangeAsync).not.toHaveBeenCalled();
-      expect(onBlurAsync).not.toHaveBeenCalled();
-      expect(onSubmitAsync).toHaveBeenCalledTimes(1);
-    });
-
-    it("should skip onChangeAsync and onBlurAsync during submit validation when form default is enabled", async () => {
-      const onChangeAsync = vi.fn(async () => "Change async error");
-      const onBlurAsync = vi.fn(async () => "Blur async error");
-      const onSubmitAsync = vi.fn(async () => undefined);
-      const { input, user, registrations } = renderWithFormContext(
-        {
-          onChangeAsync,
-          onBlurAsync,
-          onSubmit: () => undefined,
-          onSubmitAsync,
-        },
-        true,
-      );
-
-      await user.type(input, "abc");
-      await user.tab();
-      onChangeAsync.mockClear();
-      onBlurAsync.mockClear();
-      onSubmitAsync.mockClear();
-
-      let isValid: boolean | undefined;
-      await act(async () => {
-        isValid = await registrations.validate!();
-      });
-
-      expect(isValid).toBe(true);
-      expect(onChangeAsync).not.toHaveBeenCalled();
-      expect(onBlurAsync).not.toHaveBeenCalled();
-      expect(onSubmitAsync).toHaveBeenCalledTimes(1);
-    });
-
-    it("should only run onCommit during commit and apply its result", async () => {
-      const onCommit = vi.fn((value: string) =>
-        value === "abc" ? "Commit error" : undefined,
-      );
-      const { input, user, registrations, onChangeSpy } = renderWithFormContext(
-        {
-          onSubmit: () => undefined,
-          onCommit,
-        },
-      );
-
-      await user.type(input, "abc");
-      await user.tab();
-      onChangeSpy.mockClear();
-
-      let isValidOnSubmit: boolean | undefined;
-      await act(async () => {
-        isValidOnSubmit = await registrations.validate!();
-      });
-      expect(isValidOnSubmit).toBe(true);
-      expect(onCommit).not.toHaveBeenCalled();
-
-      let isValidOnCommit: boolean | undefined;
-      await act(async () => {
-        isValidOnCommit = registrations.validateOnCommit?.();
-      });
-      expect(isValidOnCommit).toBe(false);
-      expect(onCommit).toHaveBeenCalledWith("abc");
-
-      await act(async () => registrations.commit?.());
-      expect(onChangeSpy).toHaveBeenCalledTimes(1);
-      const committedState = onChangeSpy.mock.calls[0][0];
-      expect(committedState.errorMessage).toBe("Commit error");
-      expect(committedState.isValid).toBe(false);
-    });
+        await waitFor(() => expect(formOnSubmit).toHaveBeenCalledTimes(1));
+        expect(onChangeAsync).not.toHaveBeenCalled();
+        expect(onBlurAsync).not.toHaveBeenCalled();
+        expect(onSubmitAsync).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

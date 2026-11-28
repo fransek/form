@@ -7,25 +7,22 @@ import {
   FormContext,
   FormContextValue,
 } from "./form-context";
-import {
-  CommitOptions,
-  FieldFlags,
-  FormAggregateState,
-  FormProps,
-} from "./types";
+import { FieldFlags, FormAggregateState, FormProps } from "./types";
 
 /**
  * A form component that provides context for coordinating field validation.
  *
- * Wraps a native `<form>` element and forwards submit events to `onSubmit`.
- * On submit, the callback receives a submit context containing `event`,
- * `validate`, and `commit` methods.
+ * Wraps a native `<form>` element. On submit it validates every registered
+ * field and calls `onSubmit` only if they all pass. Errors returned from
+ * `onSubmit` are shown on the fields with matching `name` props.
  */
 export function Form({
   onSubmit,
   validationMode,
   debounceMs,
   skipAsyncValidationOnSubmit,
+  focusFirstError: shouldFocusFirstError = true,
+  scrollOffset = 100,
   ...props
 }: FormProps) {
   const fieldsRef = useRef<FieldMap>(new Map());
@@ -97,57 +94,56 @@ export function Form({
     [],
   );
 
-  const validate = useCallback(async () => {
-    const fields = getFields();
-    const validationPromises = fields.map((field) => field.validate());
-    const results = await Promise.all(validationPromises);
-    return results.every(Boolean);
-  }, [getFields]);
-
-  const commit = useCallback(
-    (options: CommitOptions = {}) => {
-      const {
-        focusFirstError: shouldFocusFirstError = true,
-        scrollOffset = 100,
-      } = options;
-
-      const fields = getFields();
-      const results = fields.map((field) => ({
-        isValid: field.validateOnCommit(),
-        ref: field.getRef(),
-      }));
-
-      const hasErrors = results.some((result) => !result.isValid);
-
-      fields.forEach((field) => field.commit());
-
-      if (hasErrors && shouldFocusFirstError) {
-        focusFirstError(results, scrollOffset);
-      }
-
-      return !hasErrors;
-    },
-    [getFields],
-  );
-
-  const cancel = useCallback(() => {
-    const fields = getFields();
-    fields.forEach((field) => field.cancel());
-  }, [getFields]);
-
   const handleSubmit = useCallback(
     async (event: React.SubmitEvent<HTMLFormElement>) => {
-      const result = onSubmit?.({ event, validate, commit, cancel });
-      if (result instanceof Promise) {
-        setIsSubmitting(true);
-        try {
-          await result;
-        } finally {
-          setIsSubmitting(false);
+      event.preventDefault();
+      if (isSubmittingRef.current) {
+        return;
+      }
+      setIsSubmitting(true);
+
+      try {
+        const validationResults = await Promise.all(
+          getFields().map((field) => field.validate()),
+        );
+
+        // Commit even when everything passed, so that stale errors are
+        // cleared and the fields are marked touched before `onSubmit` runs.
+        const results = getFields().map((field) => ({
+          isValid: field.commit(),
+          ref: field.getRef(),
+        }));
+
+        if (!validationResults.every(Boolean)) {
+          if (shouldFocusFirstError) {
+            focusFirstError(results, scrollOffset);
+          }
+          return;
         }
+
+        const errors = (await onSubmit?.({ event }))?.errors;
+        if (!errors) {
+          return;
+        }
+
+        const errorResults = getFields().flatMap((field) => {
+          const name = field.getName();
+          const errorMessage = name === undefined ? undefined : errors[name];
+          if (!errorMessage) {
+            return [];
+          }
+          field.setSubmitError(errorMessage);
+          return [{ isValid: false, ref: field.getRef() }];
+        });
+
+        if (shouldFocusFirstError) {
+          focusFirstError(errorResults, scrollOffset);
+        }
+      } finally {
+        setIsSubmitting(false);
       }
     },
-    [onSubmit, validate, commit, cancel, setIsSubmitting],
+    [onSubmit, getFields, setIsSubmitting, shouldFocusFirstError, scrollOffset],
   );
 
   const contextValue = useMemo<FormContextValue>(

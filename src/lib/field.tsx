@@ -11,7 +11,7 @@ import {
 } from "./field-utils";
 import { useFormContext } from "./form-context";
 import { FieldProps, FieldState } from "./types";
-import { shouldValidate, validate } from "./validation";
+import { shouldValidate } from "./validation";
 import {
   shouldValidateChangeOnBlur,
   shouldValidateOnBlur,
@@ -36,6 +36,7 @@ export function Field<T>(props: FieldProps<T>) {
   } = useFormContext();
 
   const {
+    name,
     children,
     state,
     onChange,
@@ -59,6 +60,7 @@ export function Field<T>(props: FieldProps<T>) {
   const fieldRef = useRef<HTMLElement | null>(null);
   const id = useId();
   const validationRef = useRef(validation);
+  const nameRef = useRef(name);
   const skipAsyncValidationOnSubmitRef = useRef(skipAsyncValidationOnSubmit);
 
   const updateState = useCallback(
@@ -72,6 +74,7 @@ export function Field<T>(props: FieldProps<T>) {
 
   stateRef.current = state;
   validationRef.current = validation;
+  nameRef.current = name;
   updateStateRef.current = updateState;
   skipAsyncValidationOnSubmitRef.current = skipAsyncValidationOnSubmit;
 
@@ -90,20 +93,10 @@ export function Field<T>(props: FieldProps<T>) {
       return pendingValidationRef.current.isValid;
     }
 
-    function validateOnCommit() {
-      if (pendingValidationRef.current?.isValid) {
-        pendingValidationRef.current = validate(
-          stateRef.current,
-          validationRef.current?.onCommit,
-        );
-      }
-      return pendingValidationRef.current?.isValid ?? true;
-    }
-
     function commit() {
       const pending = pendingValidationRef.current;
       if (!pending) {
-        return;
+        return stateRef.current.isValid;
       }
       pendingValidationRef.current = null;
       // Apply only the validation result on top of the current state, so
@@ -116,24 +109,27 @@ export function Field<T>(props: FieldProps<T>) {
         isValidating:
           isValidatingOnChangeRef.current || isValidatingOnBlurRef.current,
       });
+      return pending.isValid;
+    }
+
+    function setSubmitError(errorMessage: ReactNode) {
+      updateStateRef.current({ errorMessage, isValid: false });
     }
 
     function getRef() {
       return fieldRef.current;
     }
 
-    function cancel() {
-      clearValidationTimeout();
-      pendingValidationRef.current = null;
-      settleIsValidating();
+    function getName() {
+      return nameRef.current;
     }
 
     registerField(id, {
       getRef,
+      getName,
       validate: validateField,
-      validateOnCommit,
       commit,
-      cancel,
+      setSubmitError,
     });
 
     return () => {

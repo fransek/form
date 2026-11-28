@@ -1,52 +1,36 @@
-import {
-  createFieldState,
-  Field,
-  Form,
-  FormState,
-  type SubmitContext,
-} from "@fransek/form";
+import { createFieldState, Field, Form, FormState } from "@fransek/form";
 import React from "react";
 import { Input } from "./components/Input";
 import { Select } from "./components/Select";
 
 export default function App() {
   const [formData, setFormData] = React.useState(initialFormData());
-  const responseRef = React.useRef<SubmitResponse | null>(null);
 
   function reset() {
     return setFormData(initialFormData());
   }
 
-  async function handleSubmit({
-    event,
-    validate,
-    commit,
-    cancel,
-  }: SubmitContext) {
-    event.preventDefault();
-    responseRef.current = null;
-    if (await validate()) {
-      const response = await submit(formData);
-      responseRef.current = response;
-      if (response.ok) {
-        alert("Form submitted!");
-        cancel();
-        reset();
-      }
+  async function handleSubmit() {
+    const response = await submit(formData);
+    if (!response.ok) {
+      return {
+        errors: Object.fromEntries(
+          response.errors.map(({ field, message }) => [field, message]),
+        ),
+      };
     }
-    commit();
+    alert("Form submitted!");
+    reset();
   }
 
   return (
     <Form onSubmit={handleSubmit} onReset={reset}>
       <Field
+        name="name"
         state={formData.name}
         onChange={(name) => setFormData((state) => ({ ...state, name }))}
         validation={{
           onChange: required,
-          onCommit: () =>
-            responseRef.current?.errors.find((error) => error.field === "name")
-              ?.message,
           onChangeAsync: (val) =>
             delay(
               val.toLowerCase() === "john"

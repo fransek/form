@@ -82,12 +82,6 @@ export interface Validation<T> {
   onSubmit?: SyncValidator<T>;
   /** Asynchronous validator to run when the form is submitted. */
   onSubmitAsync?: AsyncValidator<T>;
-  /** Synchronous validator to run when submit-time validation is committed.
-   *
-   * Runs when `commit` is called from `SubmitContext` in the `onSubmit` handler.
-   * Useful for validations that depend on a submission response.
-   */
-  onCommit?: SyncValidator<T>;
 }
 
 /**
@@ -106,6 +100,8 @@ export type ValidationMode =
 
 /** Props for the {@link Field} component. */
 export interface FieldProps<T> {
+  /** Identifies the field in the `errors` returned from the {@link Form} `onSubmit` handler. */
+  name?: string;
   /** The current state of the field, created with {@link createFieldState}. */
   state: FieldState<T>;
   /** Render function that receives field state and event handlers. */
@@ -129,13 +125,6 @@ export type AsyncValidator<T> = (value: T) => Promise<React.ReactNode>;
 /** A synchronous or asynchronous validator function. */
 export type Validator<T> = SyncValidator<T> | AsyncValidator<T>;
 
-export interface CommitOptions {
-  /** If `true`, the first invalid field will be focused after validation. Defaults to `true`. */
-  focusFirstError?: boolean;
-  /** Additional offset in pixels to apply when scrolling to the first error. Defaults to `100`. */
-  scrollOffset?: number;
-}
-
 /** Props for the {@link Form} component. */
 export interface FormProps extends Omit<
   React.ComponentProps<"form">,
@@ -147,16 +136,31 @@ export interface FormProps extends Omit<
   debounceMs?: number;
   /** If `true`, submit-time validation skips `onChangeAsync` and `onBlurAsync` by default for all fields. */
   skipAsyncValidationOnSubmit?: boolean;
-  /** Callback invoked when the form is submitted. May be async; while the returned promise is pending, the form's `isSubmitting` aggregate state is `true`. */
-  onSubmit?: (context: SubmitContext) => void | Promise<void>;
+  /** If `true`, the first invalid field is focused after a failed submit. Defaults to `true`. */
+  focusFirstError?: boolean;
+  /** Offset in pixels to apply when scrolling to the first invalid field. Defaults to `100`. */
+  scrollOffset?: number;
+  /**
+   * Called on submit once every registered field has passed validation. If any
+   * field is invalid, this is not called and the errors are shown instead.
+   *
+   * Return `{ errors }` to show errors from the server on the fields with matching
+   * `name` props. May be async; the form's `isSubmitting` aggregate state is
+   * `true` from submit until validation and the returned promise settle.
+   */
+  onSubmit?: (
+    context: SubmitContext,
+  ) => SubmitResult | void | Promise<SubmitResult | void>;
 }
 
-export type SubmitContext = {
+/** Context passed to the {@link Form} `onSubmit` handler. */
+export interface SubmitContext {
+  /** The submit event. `preventDefault` has already been called. */
   event: React.SubmitEvent<HTMLFormElement>;
-  /** Runs submit-time validation for all registered fields without committing validation state changes. Returns `true` if all fields are valid. */
-  validate: () => Promise<boolean>;
-  /** Runs `onCommit` validations and commits pending validation state changes. */
-  commit: (options?: CommitOptions) => boolean;
-  /** Cancels any pending validation state changes. */
-  cancel: () => void;
-};
+}
+
+/** Value an {@link Form} `onSubmit` handler may return. */
+export interface SubmitResult {
+  /** Error messages keyed by field `name`. Falsy messages are ignored. */
+  errors?: Partial<Record<string, React.ReactNode>>;
+}

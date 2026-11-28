@@ -16,14 +16,7 @@ export default function Page() {
   const [formData, setFormData] = useState(initialFormData);
   return (
     <Form
-      onSubmit={async ({ event, validate, commit }) => {
-        event.preventDefault();
-        const isValid = await validate();
-        commit();
-        if (isValid) {
-          alert("Form submitted successfully!");
-        }
-      }}
+      onSubmit={() => alert("Form submitted successfully!")}
       onReset={() => setFormData(initialFormData)}
       className="flex max-w-md flex-col gap-4 p-6"
       validationMode="touchedAndDirty"
