@@ -40,7 +40,7 @@ export function Subtasks({ formData, setFormData }: SubtasksProps) {
               onValueChange={props.handleChange}
               onBlur={props.handleBlur}
               value={props.value}
-              ref={props.ref}
+              ref={props.focusRef}
               isValidating={props.isValidating}
               rightAdornment={
                 <Button

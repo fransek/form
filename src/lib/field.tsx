@@ -64,7 +64,7 @@ export function Field<T>(props: FieldProps<T>) {
     getDependenciesByHook(validation),
   );
   const pendingValidationRef = useRef<FieldState<T> | null>(null);
-  const fieldRef = useRef<HTMLElement | null>(null);
+  const focusElementRef = useRef<HTMLElement | null>(null);
   const id = useId();
   const validationRef = useRef(validation);
   const skipAsyncValidationOnSubmitRef = useRef(skipAsyncValidationOnSubmit);
@@ -130,8 +130,8 @@ export function Field<T>(props: FieldProps<T>) {
       return pending.isValid;
     }
 
-    function getRef() {
-      return fieldRef.current;
+    function getFocusElement() {
+      return focusElementRef.current;
     }
 
     function isValid() {
@@ -143,7 +143,7 @@ export function Field<T>(props: FieldProps<T>) {
     }
 
     registerField(id, {
-      getRef,
+      getFocusElement,
       isValid,
       validate: validateField,
       commit,
@@ -416,8 +416,8 @@ export function Field<T>(props: FieldProps<T>) {
     });
   }
 
-  const ref = (el: HTMLElement | null) => {
-    fieldRef.current = el;
+  const focusRef = (el: HTMLElement | null) => {
+    focusElementRef.current = el;
   };
 
   return children({
@@ -426,6 +426,6 @@ export function Field<T>(props: FieldProps<T>) {
     isValid: isValidWithSubmitError,
     handleChange,
     handleBlur,
-    ref,
+    focusRef,
   });
 }

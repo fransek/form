@@ -49,7 +49,7 @@ export default function App() {
             onBlur={field.handleBlur}
             isValidating={field.isValidating}
             errorMessage={field.errorMessage}
-            ref={field.ref}
+            ref={field.focusRef}
           />
         )}
       </Field>
@@ -78,7 +78,7 @@ export default function App() {
             onChange={(e) => field.handleChange(e.target.value)}
             onBlur={field.handleBlur}
             errorMessage={field.errorMessage}
-            ref={field.ref}
+            ref={field.focusRef}
           />
         )}
       </Field>
@@ -99,7 +99,7 @@ export default function App() {
             onChange={(e) => field.handleChange(e.target.value)}
             onBlur={field.handleBlur}
             errorMessage={field.errorMessage}
-            ref={field.ref}
+            ref={field.focusRef}
           >
             <option value="">Select a role</option>
             <option value="admin">Admin</option>
@@ -127,7 +127,7 @@ export default function App() {
             onChange={(e) => field.handleChange(e.target.checked)}
             onBlur={field.handleBlur}
             errorMessage={field.errorMessage}
-            ref={field.ref}
+            ref={field.focusRef}
           />
         )}
       </Field>

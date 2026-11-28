@@ -24,10 +24,10 @@ const TestField = ({
   );
   return (
     <Field<string> state={state} onChange={setState} validation={validation}>
-      {({ value, handleChange, handleBlur, ref }) => (
+      {({ value, handleChange, handleBlur, focusRef }) => (
         <input
           data-testid={testId}
-          ref={ref}
+          ref={focusRef}
           value={String(value)}
           onChange={(e) => handleChange(e.target.value)}
           onBlur={handleBlur}

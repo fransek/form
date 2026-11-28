@@ -3,7 +3,7 @@ import { EMPTY_AGGREGATE } from "./form-aggregate";
 import { FieldFlags, FormAggregateState, ValidationMode } from "./types";
 
 export interface FieldHooks {
-  getRef: () => HTMLElement | null;
+  getFocusElement: () => HTMLElement | null;
   /** Whether the field is valid, including any shown `submitError`. */
   isValid: () => boolean;
   /** Runs submit-time validation and stores the result as pending. */

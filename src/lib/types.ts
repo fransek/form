@@ -56,8 +56,11 @@ export interface FieldRenderProps<T> extends FieldState<T> {
   handleChange: (value: T) => void;
   /** Callback to mark the field as touched. Should be called when the input loses focus. */
   handleBlur: () => void;
-  /** Ref callback to attach to the root element of the input. Used to focus the field on validation errors. */
-  ref: (el: HTMLElement | null) => void;
+  /**
+   * Ref callback to attach to the element that should receive focus when the
+   * field has an error on submit (e.g. the input, or the first radio of a group).
+   */
+  focusRef: (el: HTMLElement | null) => void;
 }
 
 /** Validator functions to run on different field events. */

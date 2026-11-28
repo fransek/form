@@ -38,7 +38,7 @@ function TestInput({
         value,
         handleChange,
         handleBlur,
-        ref,
+        focusRef,
         errorMessage,
         isTouched,
         isValidating,
@@ -46,7 +46,7 @@ function TestInput({
         <input
           data-testid={testId}
           value={value}
-          ref={ref}
+          ref={focusRef}
           onChange={(e) => handleChange(e.target.value)}
           onBlur={handleBlur}
           data-errormessage={errorMessage}
@@ -201,11 +201,11 @@ describe("Form", () => {
             }}
             validationMode="dirty"
           >
-            {({ value, handleChange, ref, errorMessage, isValid }) => (
+            {({ value, handleChange, focusRef, errorMessage, isValid }) => (
               <input
                 data-testid={key}
                 value={value}
-                ref={ref}
+                ref={focusRef}
                 onChange={(e) => handleChange(e.target.value)}
                 data-errormessage={errorMessage}
                 data-isvalid={isValid}
@@ -406,7 +406,7 @@ describe("Form", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
   });
 
-  it("should focus the current ref after a field's element remounts", async () => {
+  it("should focus the current element after a field's element remounts", async () => {
     function RemountingField() {
       const [state, setState] = useState(createFieldState(""));
       const [version, setVersion] = useState(0);
@@ -420,8 +420,8 @@ describe("Form", () => {
             onChange={setState}
             validation={{ onSubmit: required }}
           >
-            {({ ref }) => (
-              <input key={version} ref={ref} data-testid={`v${version}`} />
+            {({ focusRef }) => (
+              <input key={version} ref={focusRef} data-testid={`v${version}`} />
             )}
           </Field>
         </>
