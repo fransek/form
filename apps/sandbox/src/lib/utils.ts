@@ -1,10 +1,5 @@
 import { FieldState, createFieldState } from "@fransek/form";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 export type FormData = {
   summary: FieldState<string>;
   description: FieldState<string>;
@@ -14,7 +9,7 @@ export type FormData = {
   dueDate: FieldState<string>;
   assignees: FieldState<string[]>;
   subtasks: { state: FieldState<string>; id: number }[];
-  createAnother: FieldState<boolean>;
+  acceptTerms: FieldState<boolean>;
 };
 
 export const initialFormData: FormData = {
@@ -26,5 +21,5 @@ export const initialFormData: FormData = {
   dueDate: createFieldState(""),
   assignees: createFieldState([]),
   subtasks: [],
-  createAnother: createFieldState(false),
+  acceptTerms: createFieldState(false),
 };

@@ -1,24 +1,27 @@
+import { ServerErrors } from "@/lib/server-simulator";
 import { initialFormData } from "@/lib/utils";
 import { validateSubtask } from "@/lib/validation";
 import { createFieldState, Field } from "@fransek/form";
 import { Button } from "@fransek/ui/button";
-import { Input } from "@fransek/ui/input";
+import { Fieldset } from "@fransek/ui/fieldset";
 import { Plus, Trash } from "lucide-react";
 import { useRef } from "react";
+import { FormInput } from "./form-components";
 
 interface SubtasksProps {
   formData: typeof initialFormData;
   setFormData: React.Dispatch<React.SetStateAction<typeof initialFormData>>;
+  serverErrors: ServerErrors;
 }
 
-export function Subtasks({ formData, setFormData }: SubtasksProps) {
+export function Subtasks({
+  formData,
+  setFormData,
+  serverErrors,
+}: SubtasksProps) {
   const nextSubtaskId = useRef(0);
   return (
-    <fieldset className="bg-card/50 flex flex-col gap-4 rounded-lg border p-4">
-      <legend className="sr-only">Subtasks</legend>
-      <h2 aria-hidden className="heading-xs">
-        Subtasks
-      </h2>
+    <Fieldset legend="Subtasks">
       {formData.subtasks.map((subtask, index) => (
         <Field
           key={subtask.id}
@@ -31,21 +34,16 @@ export function Subtasks({ formData, setFormData }: SubtasksProps) {
             })
           }
           validation={{ onChange: validateSubtask }}
+          submitError={serverErrors.subtasks?.[subtask.id]}
         >
-          {(props) => (
-            <Input
+          {(field) => (
+            <FormInput
               label={`Subtask ${index + 1}`}
               className="bg-background"
-              errorMessage={props.errorMessage}
-              onValueChange={props.handleChange}
-              onBlur={props.handleBlur}
-              value={props.value}
-              ref={props.focusRef}
-              isValidating={props.isValidating}
+              field={field}
               rightAdornment={
                 <Button
-                  variant="ghost"
-                  className="text-error-foreground"
+                  variant="danger-subtle"
                   size="icon"
                   onClick={() =>
                     setFormData((prev) => {
@@ -77,6 +75,6 @@ export function Subtasks({ formData, setFormData }: SubtasksProps) {
         <Plus className="size-5" />
         Add subtask
       </Button>
-    </fieldset>
+    </Fieldset>
   );
 }

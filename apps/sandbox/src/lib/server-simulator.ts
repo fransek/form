@@ -1,13 +1,41 @@
 "use client";
 import { FormData } from "./utils";
 
-export const submitForm = async (formData: FormData) => {
+export type ServerErrors = Partial<
+  Record<Exclude<keyof FormData, "subtasks">, string>
+> & {
+  /** Keyed by subtask id, not array index, so errors stay with their row. */
+  subtasks?: Record<number, string>;
+};
+
+export type ServerResponse = {
+  ok: boolean;
+  errors: ServerErrors;
+};
+
+export const submitForm = async (
+  formData: FormData,
+): Promise<ServerResponse> => {
   await new Promise((resolve) => setTimeout(resolve, 200));
-  if (formData.summary.value.toLowerCase() === "error") {
-    return {
-      ok: false,
-      errors: { summary: "Summary cannot be 'error'." },
-    };
+  const errors: ServerErrors = {};
+  if (/[<>{}[\]\\|`~^]/.test(formData.summary.value)) {
+    errors.summary =
+      "Summary cannot contain special characters like < > { } [ ] | ` ~ ^.";
   }
-  return { ok: true, errors: {} };
+  if (formData.description.value.length > 500) {
+    errors.description = "Description cannot be longer than 500 characters.";
+  }
+  if (new Date(formData.startDate.value).getFullYear() > 2999) {
+    errors.startDate = "Start date cannot be after the year 2999.";
+  }
+  if (new Date(formData.dueDate.value).getFullYear() > 2999) {
+    errors.dueDate = "Due date cannot be after the year 2999.";
+  }
+  if (formData.assignees.value.includes("charlie")) {
+    errors.assignees = "Charlie cannot be assigned to this task.";
+  }
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+  };
 };
