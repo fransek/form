@@ -4,14 +4,12 @@ import { FieldFlags, FormAggregateState, ValidationMode } from "./types";
 
 export interface FieldHooks {
   getFocusElement: () => HTMLElement | null;
-  /** Whether the field is valid, including any shown `submitError`. */
+  /** Whether the field's current state is valid. */
   isValid: () => boolean;
   /** Runs submit-time validation and stores the result as pending. */
   validate: () => Promise<boolean>;
   /** Applies the pending validation result. Returns whether the field is valid. */
   commit: () => boolean;
-  /** Shows `submitError` again if it was dismissed by a change. */
-  restoreSubmitError: () => void;
 }
 
 export type FieldMap = Map<string, FieldHooks>;

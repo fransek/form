@@ -6,7 +6,7 @@ import { Field } from "./field";
 import { Form } from "./form";
 import { FormState } from "./form-state";
 import { FormProps, Validation } from "./types";
-import { createFieldState } from "./validation";
+import { createFieldState, setErrorMessage } from "./validation";
 
 const required = (value: string) => (value ? undefined : "Required");
 
@@ -170,21 +170,21 @@ describe("Form", () => {
       b: createFieldState(""),
       c: createFieldState(""),
     });
-    const [serverErrors, setServerErrors] = useState<
-      Partial<Record<Key, string>>
-    >({});
     return (
       <Form
         focusFirstError={focusFirstError}
         onSubmit={async () => {
           await new Promise((resolve) => setTimeout(resolve, 10));
-          setServerErrors(
-            respond({
-              a: formData.a.value,
-              b: formData.b.value,
-              c: formData.c.value,
-            }),
-          );
+          const errors = respond({
+            a: formData.a.value,
+            b: formData.b.value,
+            c: formData.c.value,
+          });
+          setFormData((prev) => ({
+            a: setErrorMessage(prev.a, errors.a),
+            b: setErrorMessage(prev.b, errors.b),
+            c: setErrorMessage(prev.c, errors.c),
+          }));
         }}
       >
         {(["a", "b", "c"] as const).map((key) => (
@@ -194,7 +194,6 @@ describe("Form", () => {
             onChange={(field) =>
               setFormData((prev) => ({ ...prev, [key]: field }))
             }
-            submitError={serverErrors[key]}
             validation={{
               onChange: (value) =>
                 value === "bad" ? "Client error" : undefined,

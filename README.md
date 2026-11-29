@@ -12,7 +12,7 @@ npm install @fransek/form
 
 `@fransek/form` is a headless form library for React. It manages field state and validation without rendering any UI — you stay in full control of markup and styling.
 
-The entire API is three components and five utilities:
+The entire API is three components and six utilities:
 
 | Export                                    | Description                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,6 +24,7 @@ The entire API is three components and five utilities:
 | `validateAsync(state, validators, mode?)` | Runs async validators outside of a `<Field>`                                                                                          |
 | `chain(...validators)`                    | Combines sync validators into one, returning the first error                                                                          |
 | `chainAsync(...validators)`               | Combines sync/async validators into one async validator, run in order                                                                 |
+| `setErrorMessage(state, errorMessage)`    | Sets or clears a field's error from outside its validators, e.g. a server error                                                       |
 
 ## Quick Start
 
@@ -214,7 +215,7 @@ the repeat-password field value itself stays the same.
 <Form
   onSubmit={async () => {
     const response = await save(formData);
-    setServerErrors(response.ok ? {} : response.errors);
+    // see Server-side errors below
   }}
   validationMode="touchedAndDirty" // default for all fields
   debounceMs={500} // default async debounce for all fields
@@ -222,11 +223,7 @@ the repeat-password field value itself stays the same.
   focusFirstError // focus the first invalid field (default true)
   scrollOffset={100} // scroll offset when focusing (default 100)
 >
-  <Field
-    state={formData.email}
-    onChange={/* ... */}
-    submitError={serverErrors.email} // see Server-side errors below
-  >
+  <Field state={formData.email} onChange={/* ... */}>
     {/* ... */}
   </Field>
 </Form>
@@ -251,41 +248,43 @@ fails, `onSubmit` only runs when the form is valid.
 
 ### Server-side errors
 
-Keep errors from the server (or any other check done while handling the
-submit) in your own state and pass them to each field's `submitError` prop. Type the state from your API response and a misspelled key
-is a compile error, including for nested fields such as list items.
+Errors from the server (or any other check done while handling the submit)
+go into the field state you already own. Set them with `setErrorMessage`, which
+returns the next `FieldState`:
 
 ```tsx
-const [serverErrors, setServerErrors] = useState<{ email?: string }>({});
-
 <Form
   onSubmit={async () => {
     const response = await save(formData);
-    setServerErrors(response.ok ? {} : response.errors);
-  }}
-  onReset={() => {
-    setFormData(initialFormData);
-    setServerErrors({});
+    if (!response.ok) {
+      setFormData((prev) => ({
+        ...prev,
+        email: setErrorMessage(prev.email, response.errors.email),
+      }));
+    }
   }}
 >
-  <Field
-    state={formData.email}
-    onChange={/* ... */}
-    submitError={serverErrors.email}
-  >
+  <Field state={formData.email} onChange={/* ... */}>
     {/* ... */}
   </Field>
-</Form>;
+</Form>
 ```
 
-A submit error:
+`setErrorMessage(state, errorMessage)`:
 
-- is shown as the field's `errorMessage` when there is no client-side error,
-  and makes the field invalid (also in [aggregate state](#aggregate-form-state));
-- is hidden once the field's value changes, and shown again after the next
-  `onSubmit` settles, so a repeated error from the server reappears;
-- is ignored by submit-time validation, so the form still calls `onSubmit` and
-  the server can re-check.
+- with an error, marks the field invalid (also in
+  [aggregate state](#aggregate-form-state)), touched and dirty, so the error is
+  shown and the next change replaces it with the result of the field's own
+  validation;
+- with a falsy value, clears the error and marks the field valid, leaving the
+  other flags unchanged.
+
+Submit-time validation re-runs the field's validators and replaces a server
+error, so submitting again calls `onSubmit` and the server can re-check.
+
+For list items, key the server errors by each item's id rather than its index,
+so errors stay with their row if the list changes while the request is in
+flight.
 
 Once `onSubmit` settles, `<Form>` focuses the first invalid field (unless
 `focusFirstError` is `false`).

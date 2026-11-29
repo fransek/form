@@ -36,31 +36,8 @@ export function validate<T>(
   if (!shouldValidate(state, validationMode)) {
     return state;
   }
-
   const _validators = Array.isArray(validators) ? validators : [validators];
-
-  for (const validator of _validators) {
-    const errorMessage = validator?.(state.value);
-    if (errorMessage) {
-      return {
-        ...state,
-        errorMessage,
-        isDirty: true,
-        isTouched: true,
-        isValid: false,
-        isValidating: false,
-      };
-    }
-  }
-
-  return {
-    ...state,
-    errorMessage: undefined,
-    isDirty: true,
-    isTouched: true,
-    isValid: true,
-    isValidating: false,
-  };
+  return applyValidationResult(state, chain(..._validators)(state.value));
 }
 
 /**
@@ -78,31 +55,22 @@ export async function validateAsync<T>(
   if (!shouldValidate(state, validationMode)) {
     return state;
   }
-
   const _validators = Array.isArray(validators) ? validators : [validators];
-
   const errorMessages = await Promise.all(
     _validators.map((validator) => validator?.(state.value)),
   );
-  const errorMessage = errorMessages.find(Boolean);
+  return applyValidationResult(state, errorMessages.find(Boolean));
+}
 
-  if (errorMessage) {
-    return {
-      ...state,
-      errorMessage,
-      isDirty: true,
-      isTouched: true,
-      isValid: false,
-      isValidating: false,
-    };
-  }
-
+/** Applies a validation run's first error (if any) and marks the field validated. */
+function applyValidationResult<T>(
+  state: FieldState<T>,
+  errorMessage: React.ReactNode,
+): FieldState<T> {
   return {
-    ...state,
-    errorMessage: undefined,
+    ...setErrorMessage(state, errorMessage),
     isDirty: true,
     isTouched: true,
-    isValid: true,
     isValidating: false,
   };
 }
@@ -168,4 +136,37 @@ export function shouldValidate<T>(
       state.isDirty) ||
     (validationMode === "touchedOrDirty" && (state.isTouched || state.isDirty))
   );
+}
+
+/**
+ * Returns the next {@link FieldState} with `errorMessage` set, e.g. to an error
+ * returned by the server in the {@link Form} `onSubmit` handler.
+ *
+ * If `errorMessage` is truthy, the field is marked invalid, touched and dirty,
+ * so the error is cleared by the next change. If it is falsy, the error is
+ * cleared and the field is marked valid; the other flags are left unchanged.
+ * Submit-time validation re-runs the field's validators and replaces the error,
+ * so the server can re-check.
+ *
+ * @example
+ * setFormData((prev) => ({
+ *   ...prev,
+ *   email: setErrorMessage(prev.email, response.errors.email),
+ * }));
+ */
+export function setErrorMessage<T>(
+  state: FieldState<T>,
+  errorMessage: React.ReactNode,
+): FieldState<T> {
+  if (errorMessage) {
+    return {
+      ...state,
+      errorMessage,
+      isDirty: true,
+      isTouched: true,
+      isValid: false,
+      isValidating: false,
+    };
+  }
+  return { ...state, errorMessage: undefined, isValid: true };
 }

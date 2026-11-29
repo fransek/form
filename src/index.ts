@@ -23,6 +23,7 @@ export {
   chain,
   chainAsync,
   createFieldState,
+  setErrorMessage,
   validate,
   validateAsync,
 } from "./lib/validation";
