@@ -1,4 +1,10 @@
-import { FieldState, SyncValidator, ValidationMode, Validator } from "./types";
+import {
+  AsyncValidator,
+  FieldState,
+  SyncValidator,
+  ValidationMode,
+  Validator,
+} from "./types";
 
 /** Creates the initial state for a field with the provided value. */
 export function createFieldState<T>(initialValue: T): FieldState<T> {
@@ -98,6 +104,54 @@ export async function validateAsync<T>(
     isTouched: true,
     isValid: true,
     isValidating: false,
+  };
+}
+
+/**
+ * Combines synchronous validators into a single {@link SyncValidator}.
+ *
+ * Validators run in order and the first truthy error message is returned;
+ * the remaining validators are not called. `undefined` entries are skipped.
+ *
+ * @example
+ * validation={{ onChange: chain(required, minLength(3)) }}
+ */
+export function chain<T>(
+  ...validators: Array<SyncValidator<T> | undefined>
+): SyncValidator<T> {
+  return (value) => {
+    for (const validator of validators) {
+      const errorMessage = validator?.(value);
+      if (errorMessage) {
+        return errorMessage;
+      }
+    }
+    return undefined;
+  };
+}
+
+/**
+ * Combines synchronous and/or asynchronous validators into a single {@link AsyncValidator}.
+ *
+ * Validators run sequentially in order and the first truthy error message is
+ * returned; the remaining validators are not called. This makes it possible
+ * to skip expensive async checks when a cheaper check already fails.
+ * `undefined` entries are skipped.
+ *
+ * @example
+ * validation={{ onBlurAsync: chainAsync(isEmail, checkAvailable) }}
+ */
+export function chainAsync<T>(
+  ...validators: Array<Validator<T> | undefined>
+): AsyncValidator<T> {
+  return async (value) => {
+    for (const validator of validators) {
+      const errorMessage = await validator?.(value);
+      if (errorMessage) {
+        return errorMessage;
+      }
+    }
+    return undefined;
   };
 }
 

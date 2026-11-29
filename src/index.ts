@@ -15,4 +15,10 @@ export type {
   ValidationMode,
   Validator,
 } from "./lib/types";
-export { createFieldState, validate, validateAsync } from "./lib/validation";
+export {
+  chain,
+  chainAsync,
+  createFieldState,
+  validate,
+  validateAsync,
+} from "./lib/validation";

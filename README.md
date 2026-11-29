@@ -12,16 +12,18 @@ npm install @fransek/form
 
 `@fransek/form` is a headless form library for React. It manages field state and validation without rendering any UI — you stay in full control of markup and styling.
 
-The entire API is three components and three utilities:
+The entire API is three components and five utilities:
 
-| Export                                    | Description                                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `<Form>`                                  | Wraps a `<form>`, coordinates submit-time validation across all fields                            |
-| `<Field>`                                 | Headless field component. Manages validation lifecycle via a render prop                          |
+| Export                                    | Description                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Form>`                                  | Wraps a `<form>`, coordinates submit-time validation across all fields                                                                |
+| `<Field>`                                 | Headless field component. Manages validation lifecycle via a render prop                                                              |
 | `<FormState>`                             | Reactively exposes aggregate form state (`isValid`/`isTouched`/`isDirty`/`isValidating`/`isSubmitting`/`canSubmit`) via a render prop |
-| `createFieldState(initialValue)`          | Creates the initial `FieldState` for a field                                                      |
-| `validate(state, validators, mode?)`      | Runs synchronous validators outside of a `<Field>`                                                |
-| `validateAsync(state, validators, mode?)` | Runs async validators outside of a `<Field>`                                                      |
+| `createFieldState(initialValue)`          | Creates the initial `FieldState` for a field                                                                                          |
+| `validate(state, validators, mode?)`      | Runs synchronous validators outside of a `<Field>`                                                                                    |
+| `validateAsync(state, validators, mode?)` | Runs async validators outside of a `<Field>`                                                                                          |
+| `chain(...validators)`                    | Combines sync validators into one, returning the first error                                                                          |
+| `chainAsync(...validators)`               | Combines sync/async validators into one async validator, run in order                                                                 |
 
 ## Quick Start
 
@@ -109,6 +111,27 @@ const checkAvailable = async (value: string) => {
 };
 ```
 
+### Chaining validators
+
+Each trigger takes a single validator. Use `chain` to combine several sync validators; they run in order and the first error wins:
+
+```ts
+import { chain } from "@fransek/form";
+
+const minLength = (min: number) => (value: string) =>
+  value.length < min ? `Must be at least ${min} characters` : undefined;
+
+const usernameRules = chain(required, minLength(3));
+```
+
+Use `chainAsync` to combine sync and/or async validators into one async validator. Validators run sequentially and stop at the first error, so expensive checks are skipped when a cheaper one already fails:
+
+```ts
+import { chainAsync } from "@fransek/form";
+
+const usernameAsync = chainAsync(required, checkAvailable);
+```
+
 ### Validation triggers
 
 Pass validators to `<Field>` via the `validation` prop. Each key maps to a different trigger:
@@ -190,10 +213,10 @@ the repeat-password field value itself stays the same.
     setServerErrors(response.ok ? {} : response.errors);
   }}
   validationMode="touchedAndDirty" // default for all fields
-  debounceMs={500}                  // default async debounce for all fields
-  skipAsyncValidationOnSubmit       // optional default for all fields
-  focusFirstError                   // focus the first invalid field (default true)
-  scrollOffset={100}                // scroll offset when focusing (default 100)
+  debounceMs={500} // default async debounce for all fields
+  skipAsyncValidationOnSubmit // optional default for all fields
+  focusFirstError // focus the first invalid field (default true)
+  scrollOffset={100} // scroll offset when focusing (default 100)
 >
   <Field
     state={formData.email}
