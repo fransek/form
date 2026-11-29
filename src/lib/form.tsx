@@ -20,7 +20,8 @@ import { FieldFlags, FormAggregateState, FormProps } from "./types";
  *
  * Wraps a native `<form>` element. On submit it validates every registered
  * field and calls `onSubmit` only if they all pass. If a field is invalid once
- * `onSubmit` settles (e.g. because it set a `submitError`), the first one is
+ * `onSubmit` settles (e.g. because it applied server errors with
+ * {@link setErrorMessage}), the first one is
  * focused.
  */
 export function Form({
@@ -133,10 +134,8 @@ export function Form({
 
         await onSubmit?.(event);
 
-        getFields().forEach((field) => field.restoreSubmitError());
-
         if (shouldFocusFirstError) {
-          // Submit errors set by `onSubmit` only reach the fields once the
+          // Errors set by `onSubmit` only reach the fields once the
           // parent re-renders, so focus after the next commit.
           pendingFocusRef.current = true;
           setFocusRequest((count) => count + 1);

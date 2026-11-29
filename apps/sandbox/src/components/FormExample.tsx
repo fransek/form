@@ -13,14 +13,14 @@ import {
   validateSummaryAsync,
   validateType,
 } from "@/lib/validation";
-import { Field, Form, FormState } from "@fransek/form";
+import { Field, Form, FormState, setErrorMessage } from "@fransek/form";
 import { Button } from "@fransek/ui/button";
 import { Checkbox } from "@fransek/ui/checkbox";
 import { Dialog } from "@fransek/ui/dialog";
 import { Radio } from "@fransek/ui/radio";
 import { cn } from "@fransek/ui/utils";
 import { useState } from "react";
-import { ServerErrors, submitForm } from "../lib/server-simulator";
+import { submitForm } from "../lib/server-simulator";
 import { Subtasks } from "./Subtasks";
 import {
   FormCheckbox,
@@ -35,29 +35,41 @@ import {
 export function FormExample() {
   const [formData, setFormData] = useState(initialFormData);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [serverErrors, setServerErrors] = useState<ServerErrors>({});
+
+  async function submit() {
+    const { errors, ok } = await submitForm(formData);
+    if (ok) {
+      setDialogOpen(true);
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      summary: setErrorMessage(prev.summary, errors.summary),
+      description: setErrorMessage(prev.description, errors.description),
+      type: setErrorMessage(prev.type, errors.type),
+      priority: setErrorMessage(prev.priority, errors.priority),
+      startDate: setErrorMessage(prev.startDate, errors.startDate),
+      dueDate: setErrorMessage(prev.dueDate, errors.dueDate),
+      assignees: setErrorMessage(prev.assignees, errors.assignees),
+      subtasks: prev.subtasks.map(({ state, id }) => ({
+        state: setErrorMessage(state, errors.subtasks?.[id]),
+        id,
+      })),
+      acceptTerms: setErrorMessage(prev.acceptTerms, errors.acceptTerms),
+    }));
+  }
 
   return (
     <Form
       className="mx-2 flex flex-col gap-4 rounded-lg border p-6"
-      onSubmit={async () => {
-        const response = await submitForm(formData);
-        setServerErrors(response.errors);
-        if (response.ok) {
-          setDialogOpen(true);
-        }
-      }}
-      onReset={() => {
-        setFormData(initialFormData);
-        setServerErrors({});
-      }}
+      onSubmit={submit}
+      onReset={() => setFormData(initialFormData)}
     >
       <h1 className="heading-lg">New Task</h1>
 
       <Field
         state={formData.summary}
         onChange={(summary) => setFormData((prev) => ({ ...prev, summary }))}
-        submitError={serverErrors.summary}
         validation={{
           onChange: validateSummary,
           onChangeAsync: validateSummaryAsync,
@@ -77,7 +89,6 @@ export function FormExample() {
         onChange={(description) =>
           setFormData((prev) => ({ ...prev, description }))
         }
-        submitError={serverErrors.description}
       >
         {(field) => <FormTextarea label="Description" rows={4} field={field} />}
       </Field>
@@ -85,7 +96,6 @@ export function FormExample() {
       <Field
         state={formData.type}
         onChange={(type) => setFormData((prev) => ({ ...prev, type }))}
-        submitError={serverErrors.type}
         validation={{ onChange: validateType }}
       >
         {(field) => (
@@ -100,7 +110,6 @@ export function FormExample() {
       <Field
         state={formData.priority}
         onChange={(priority) => setFormData((prev) => ({ ...prev, priority }))}
-        submitError={serverErrors.priority}
         validation={{ onChange: validatePriority }}
       >
         {(field) => (
@@ -129,7 +138,6 @@ export function FormExample() {
           onChange={(startDate) =>
             setFormData((prev) => ({ ...prev, startDate }))
           }
-          submitError={serverErrors.startDate}
           validation={{ onChange: validateStartDate(formData.dueDate.value) }}
         >
           {(field) => (
@@ -147,7 +155,6 @@ export function FormExample() {
         <Field
           state={formData.dueDate}
           onChange={(dueDate) => setFormData((prev) => ({ ...prev, dueDate }))}
-          submitError={serverErrors.dueDate}
           validation={{ onChange: validateDueDate(formData.startDate.value) }}
         >
           {(field) => (
@@ -168,7 +175,6 @@ export function FormExample() {
         onChange={(assignees) =>
           setFormData((prev) => ({ ...prev, assignees }))
         }
-        submitError={serverErrors.assignees}
         validation={{ onChange: validateAssignee }}
         validationMode="dirty"
       >
@@ -181,11 +187,7 @@ export function FormExample() {
         )}
       </Field>
 
-      <Subtasks
-        formData={formData}
-        setFormData={setFormData}
-        serverErrors={serverErrors}
-      />
+      <Subtasks formData={formData} setFormData={setFormData} />
 
       <Field
         state={formData.acceptTerms}
@@ -193,7 +195,6 @@ export function FormExample() {
           setFormData((prev) => ({ ...prev, acceptTerms }))
         }
         validation={{ onChange: validateAcceptTerms }}
-        submitError={serverErrors.acceptTerms}
       >
         {(field) => <FormCheckbox label="Accept Terms" field={field} />}
       </Field>

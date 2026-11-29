@@ -1,23 +1,28 @@
-import { createFieldState, Field, Form, FormState } from "@fransek/form";
+import {
+  createFieldState,
+  Field,
+  Form,
+  FormState,
+  setErrorMessage,
+} from "@fransek/form";
 import React from "react";
 import { Input } from "./components/Input";
 import { Select } from "./components/Select";
 
 export default function App() {
   const [formData, setFormData] = React.useState(initialFormData());
-  const [serverErrors, setServerErrors] = React.useState<
-    SubmitResponse["errors"]
-  >({});
 
   function reset() {
     setFormData(initialFormData());
-    setServerErrors({});
   }
 
   async function handleSubmit() {
     const response = await submit(formData);
-    setServerErrors(response.errors);
     if (!response.ok) {
+      setFormData((state) => ({
+        ...state,
+        name: setErrorMessage(state.name, response.errors.name),
+      }));
       return;
     }
     alert("Form submitted!");
@@ -29,7 +34,6 @@ export default function App() {
       <Field
         state={formData.name}
         onChange={(name) => setFormData((state) => ({ ...state, name }))}
-        submitError={serverErrors.name}
         validation={{
           onChange: required,
           onChangeAsync: (val) =>

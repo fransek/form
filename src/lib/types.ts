@@ -129,15 +129,6 @@ export interface FieldProps<T> {
   onChange: (newState: FieldState<T>) => void;
   /** Validator functions to run on various field events. */
   validation?: Validation<T>;
-  /**
-   * An error for this field produced while handling a submit, e.g. returned by
-   * the server in the {@link Form} `onSubmit` handler.
-   *
-   * Shown when the field has no client-side error, and makes the field invalid.
-   * Hidden once the value changes, and shown again after the next `onSubmit`
-   * settles. Submit-time validation ignores it, so the server can re-check.
-   */
-  submitError?: React.ReactNode;
   /** Overrides the validation mode set on the parent {@link Form}. Defaults to `"touchedAndDirty"`. */
   validationMode?: ValidationMode;
   /** Debounce delay in milliseconds for async validators. Overrides the value set on the parent {@link Form}. Defaults to `500`. */
@@ -175,7 +166,7 @@ export interface FormProps extends Omit<
    * already been called on the event.
    *
    * To show errors produced while handling the submit (e.g. from the server),
-   * pass them to each field's `submitError`; the first field that is invalid
+   * apply them to the field states with {@link setErrorMessage}; the first field that is invalid
    * once the handler settles is focused. May be async; the form's
    * `isSubmitting` aggregate state is `true` from submit until validation and
    * the returned promise settle.

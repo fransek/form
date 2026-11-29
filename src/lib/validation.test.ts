@@ -3,6 +3,7 @@ import {
   chain,
   chainAsync,
   createFieldState,
+  setErrorMessage,
   shouldValidate,
   validate,
   validateAsync,
@@ -298,6 +299,36 @@ describe("fieldState", () => {
       );
       expect(result.errorMessage).toBe("Already taken");
       expect(result.isValid).toBe(false);
+    });
+  });
+
+  describe("setErrorMessage", () => {
+    it("clears the error and marks the field valid when there is no error", () => {
+      const state = {
+        ...createFieldState("hello"),
+        errorMessage: "Taken",
+        isValid: false,
+        isTouched: true,
+      };
+      const expected = {
+        ...state,
+        errorMessage: undefined,
+        isValid: true,
+      };
+      expect(setErrorMessage(state, undefined)).toEqual(expected);
+      expect(setErrorMessage(state, "")).toEqual(expected);
+    });
+
+    it("marks the field invalid, touched and dirty with the error", () => {
+      const state = { ...createFieldState("hello"), isValidating: true };
+      expect(setErrorMessage(state, "Taken")).toEqual({
+        value: "hello",
+        errorMessage: "Taken",
+        isTouched: true,
+        isDirty: true,
+        isValid: false,
+        isValidating: false,
+      });
     });
   });
 });
