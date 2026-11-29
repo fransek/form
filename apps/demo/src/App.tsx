@@ -58,15 +58,17 @@ export default function App() {
         state={formData.age}
         onChange={(age) => setFormData((state) => ({ ...state, age }))}
         validation={{
-          onChange: (val) => {
-            if (!val) {
-              return "Required";
-            }
-            if (formData.role.value === "admin" && Number(val) < 18) {
-              return "Admins must be at least 18 years old";
-            }
+          onChange: {
+            validator: (val) => {
+              if (!val) {
+                return "Required";
+              }
+              if (formData.role.value === "admin" && Number(val) < 18) {
+                return "Admins must be at least 18 years old";
+              }
+            },
+            dependencies: [formData.role.value],
           },
-          onChangeDependencies: [formData.role.value],
         }}
       >
         {(field) => (

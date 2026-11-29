@@ -12,7 +12,9 @@ export type {
   FormStateProps,
   SyncValidator,
   Validation,
+  ValidationHook,
   ValidationMode,
   Validator,
+  ValidatorWithDependencies,
 } from "./lib/types";
 export { createFieldState, validate, validateAsync } from "./lib/validation";

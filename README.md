@@ -150,19 +150,23 @@ By default, errors are shown only after the field has been both touched **and** 
 ### Validation dependencies
 
 Use dependency arrays when a validator depends on values outside the field itself.
+Instead of a plain function, pass `onChange`, `onChangeAsync`, `onBlur` or
+`onBlurAsync` as an object with a `validator` and its `dependencies`.
 Dependency arrays are explicit: they control when a field should revalidate
 because related external state changed. When one of those external values
 changes, the field is revalidated using the validators whose dependency arrays
-changed.
+changed. Validators without dependencies are passed as plain functions.
 
 ```tsx
 <Field
   state={repeatPassword}
   onChange={setRepeatPassword}
   validation={{
-    onChange: (value) =>
-      value !== password.value ? "Passwords do not match" : undefined,
-    onChangeDependencies: [password.value],
+    onChange: {
+      validator: (value) =>
+        value !== password.value ? "Passwords do not match" : undefined,
+      dependencies: [password.value],
+    },
   }}
 >
   {(props) => (
@@ -210,8 +214,8 @@ registered field using its `onChange`, `onBlur`, and `onSubmit` validators. By
 default it also runs `onChangeAsync` and `onBlurAsync`; set
 `skipAsyncValidationOnSubmit` on `<Form>` (default for all fields) or on a
 specific `<Field>` to skip those two async hooks during submit validation.
-`onSubmitAsync` still runs. Provide the matching `*Dependencies` array whenever
-a validator also depends on external state and should be revalidated when that
+`onSubmitAsync` still runs. Pass a validator as `{ validator, dependencies }`
+whenever it also depends on external state and should be revalidated when that
 state changes.
 
 - If any field is invalid, the errors are shown, the first invalid field is
@@ -333,8 +337,8 @@ Attach `focusRef` to the element that should receive focus (for a group of radio
 
 ## Validate a FieldState Manually
 
-For cross-field validation inside a form, prefer `*Dependencies` on the
-relevant `<Field>`. That keeps revalidation attached to the field that owns the
+For cross-field validation inside a form, prefer validator `dependencies` on
+the relevant `<Field>`. That keeps revalidation attached to the field that owns the
 error state:
 
 ```tsx
@@ -342,9 +346,11 @@ error state:
   state={repeatPassword}
   onChange={setRepeatPassword}
   validation={{
-    onChange: (value) =>
-      value !== password.value ? "Passwords do not match" : undefined,
-    onChangeDependencies: [password.value],
+    onChange: {
+      validator: (value) =>
+        value !== password.value ? "Passwords do not match" : undefined,
+      dependencies: [password.value],
+    },
   }}
 >
 ```

@@ -573,11 +573,13 @@ describe("Field", () => {
               state={repeatPassword}
               onChange={setRepeatPassword}
               validation={{
-                onChange: (value) =>
-                  value !== password.value
-                    ? "Passwords do not match"
-                    : undefined,
-                onChangeDependencies: [password.value],
+                onChange: {
+                  validator: (value) =>
+                    value !== password.value
+                      ? "Passwords do not match"
+                      : undefined,
+                  dependencies: [password.value],
+                },
               }}
             >
               {({
@@ -665,15 +667,21 @@ describe("Field", () => {
               state={repeatPassword}
               onChange={setRepeatPassword}
               validation={{
-                onChange: (value) =>
-                  value !== password.value
-                    ? "Passwords do not match"
-                    : undefined,
-                onChangeDependencies: [password.value],
-                onChangeAsync: asyncPasswordValidator,
-                onChangeAsyncDependencies: [role.value],
-                onBlurAsync: asyncRoleValidator,
-                onBlurAsyncDependencies: [role.value],
+                onChange: {
+                  validator: (value) =>
+                    value !== password.value
+                      ? "Passwords do not match"
+                      : undefined,
+                  dependencies: [password.value],
+                },
+                onChangeAsync: {
+                  validator: asyncPasswordValidator,
+                  dependencies: [role.value],
+                },
+                onBlurAsync: {
+                  validator: asyncRoleValidator,
+                  dependencies: [role.value],
+                },
               }}
             >
               {({
@@ -756,11 +764,13 @@ describe("Field", () => {
               state={repeatPassword}
               onChange={setRepeatPassword}
               validation={{
-                onChange: (value) =>
-                  value !== password.value
-                    ? "Passwords do not match"
-                    : undefined,
-                onChangeDependencies: [password.value],
+                onChange: {
+                  validator: (value) =>
+                    value !== password.value
+                      ? "Passwords do not match"
+                      : undefined,
+                  dependencies: [password.value],
+                },
                 onChangeAsync: async (value) => {
                   await new Promise((resolve) => setTimeout(resolve, 200));
                   return value === "taken" ? "Taken" : undefined;

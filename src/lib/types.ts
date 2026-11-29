@@ -63,24 +63,34 @@ export interface FieldRenderProps<T> extends FieldState<T> {
   focusRef: (el: HTMLElement | null) => void;
 }
 
+/**
+ * A validator paired with external values it depends on. When any of the
+ * `dependencies` change (compared with `Object.is`), the validator reruns even
+ * if the field value itself stays the same.
+ */
+export interface ValidatorWithDependencies<V> {
+  /** The validator function. */
+  validator: V;
+  /** External values that should trigger revalidation when they change. */
+  dependencies: readonly unknown[];
+}
+
+/**
+ * A validator, either as a plain function or paired with dependencies via
+ * {@link ValidatorWithDependencies}.
+ */
+export type ValidationHook<V> = V | ValidatorWithDependencies<V>;
+
 /** Validator functions to run on different field events. */
 export interface Validation<T> {
   /** Synchronous validator to run when the field value changes. */
-  onChange?: SyncValidator<T>;
-  /** External values that should trigger `onChange` revalidation when they change. */
-  onChangeDependencies?: readonly unknown[];
+  onChange?: ValidationHook<SyncValidator<T>>;
   /** Asynchronous validator to run when the field value changes (debounced). */
-  onChangeAsync?: AsyncValidator<T>;
-  /** External values that should trigger `onChangeAsync` revalidation when they change. */
-  onChangeAsyncDependencies?: readonly unknown[];
+  onChangeAsync?: ValidationHook<AsyncValidator<T>>;
   /** Synchronous validator to run when the field loses focus. */
-  onBlur?: SyncValidator<T>;
-  /** External values that should trigger `onBlur` revalidation when they change. */
-  onBlurDependencies?: readonly unknown[];
+  onBlur?: ValidationHook<SyncValidator<T>>;
   /** Asynchronous validator to run when the field loses focus. */
-  onBlurAsync?: AsyncValidator<T>;
-  /** External values that should trigger `onBlurAsync` revalidation when they change. */
-  onBlurAsyncDependencies?: readonly unknown[];
+  onBlurAsync?: ValidationHook<AsyncValidator<T>>;
   /** Synchronous validator to run when the form is submitted. */
   onSubmit?: SyncValidator<T>;
   /** Asynchronous validator to run when the form is submitted. */
