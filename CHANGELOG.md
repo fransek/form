@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.12.0](https://github.com/fransek/form/compare/v0.11.0...v0.12.0) (2026-11-29)
+
+
+### Features
+
+* replace the submitError prop with a setErrorMessage helper ([#55](https://github.com/fransek/form/issues/55)) ([a0aa7f7](https://github.com/fransek/form/commit/a0aa7f73abf2115b4d5759a4915cc8e017cc2bf4))
+
 ## [0.11.0](https://github.com/fransek/form/compare/v0.10.0...v0.11.0) (2026-11-29)
 
 
