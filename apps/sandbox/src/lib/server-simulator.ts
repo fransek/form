@@ -1,5 +1,10 @@
 "use client";
+import { parse } from "date-fns";
 import { FormData } from "./utils";
+import { dateFormat } from "./validation";
+
+const yearOf = (value: string) =>
+  parse(value, dateFormat, new Date()).getFullYear();
 
 export type ServerErrors = Partial<
   Record<Exclude<keyof FormData, "subtasks">, string>
@@ -20,15 +25,15 @@ export const submitForm = async (
   const errors: ServerErrors = {};
   if (/[<>{}[\]\\|`~^]/.test(formData.summary.value)) {
     errors.summary =
-      "Summary cannot contain special characters like < > { } [ ] | ` ~ ^.";
+      "Summary cannot contain special characters like < > { } [ ] \\ | ` ~ ^.";
   }
   if (formData.description.value.length > 500) {
     errors.description = "Description cannot be longer than 500 characters.";
   }
-  if (new Date(formData.startDate.value).getFullYear() > 2999) {
+  if (yearOf(formData.startDate.value) > 2999) {
     errors.startDate = "Start date cannot be after the year 2999.";
   }
-  if (new Date(formData.dueDate.value).getFullYear() > 2999) {
+  if (yearOf(formData.dueDate.value) > 2999) {
     errors.dueDate = "Due date cannot be after the year 2999.";
   }
   if (formData.assignees.value.includes("charlie")) {
