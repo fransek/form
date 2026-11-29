@@ -75,6 +75,14 @@ export interface ValidatorWithDependencies<V> {
   dependencies: readonly unknown[];
 }
 
+export type SyncValidatorWithDependencies<T> = ValidatorWithDependencies<
+  SyncValidator<T>
+>;
+
+export type AsyncValidatorWithDependencies<T> = ValidatorWithDependencies<
+  AsyncValidator<T>
+>;
+
 /**
  * A validator, either as a plain function or paired with dependencies via
  * {@link ValidatorWithDependencies}.

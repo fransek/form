@@ -1,3 +1,4 @@
+import { SyncValidatorWithDependencies } from "@fransek/form";
 import { isMatch } from "date-fns";
 
 export const dateFormat = "MM/dd/yyyy";
@@ -28,33 +29,39 @@ export function validatePriority(value: string | null) {
 }
 
 export function validateStartDate(dueDate: string) {
-  return (value: string) => {
-    if (value && !isMatch(value, dateFormat)) {
-      return `Invalid date or format. Select a date in the format of ${dateFormat}`;
-    }
-    if (
-      dueDate &&
-      isMatch(dueDate, dateFormat) &&
-      new Date(value) > new Date(dueDate)
-    ) {
-      return "Start date cannot be after due date";
-    }
-  };
+  return {
+    validator: (value: string) => {
+      if (value && !isMatch(value, dateFormat)) {
+        return `Invalid date or format. Select a date in the format of ${dateFormat}`;
+      }
+      if (
+        dueDate &&
+        isMatch(dueDate, dateFormat) &&
+        new Date(value) > new Date(dueDate)
+      ) {
+        return "Start date cannot be after due date";
+      }
+    },
+    dependencies: [dueDate],
+  } satisfies SyncValidatorWithDependencies<string>;
 }
 
 export function validateDueDate(startDate: string) {
-  return (value: string) => {
-    if (value && !isMatch(value, dateFormat)) {
-      return `Invalid date or format. Select a date in the format of ${dateFormat}`;
-    }
-    if (
-      startDate &&
-      isMatch(startDate, dateFormat) &&
-      new Date(value) < new Date(startDate)
-    ) {
-      return "Due date cannot be before start date";
-    }
-  };
+  return {
+    validator: (value) => {
+      if (value && !isMatch(value, dateFormat)) {
+        return `Invalid date or format. Select a date in the format of ${dateFormat}`;
+      }
+      if (
+        startDate &&
+        isMatch(startDate, dateFormat) &&
+        new Date(value) < new Date(startDate)
+      ) {
+        return "Due date cannot be before start date";
+      }
+    },
+    dependencies: [startDate],
+  } satisfies SyncValidatorWithDependencies<string>;
 }
 
 export function validateAssignee(value: string[]) {
@@ -66,5 +73,11 @@ export function validateAssignee(value: string[]) {
 export function validateSubtask(value: string) {
   if (!value) {
     return "Cannot be empty";
+  }
+}
+
+export function validateAcceptTerms(value: boolean) {
+  if (!value) {
+    return "You must accept the terms";
   }
 }

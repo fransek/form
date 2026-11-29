@@ -1,9 +1,10 @@
 "use client";
 
 import { priorities } from "@/lib/options";
-import { cn, initialFormData } from "@/lib/utils";
+import { initialFormData } from "@/lib/utils";
 import {
   dateFormat,
+  validateAcceptTerms,
   validateAssignee,
   validateDueDate,
   validatePriority,
@@ -13,25 +14,23 @@ import {
   validateType,
 } from "@/lib/validation";
 import { Field, Form, FormState } from "@fransek/form";
-import {
-  Checkbox,
-  CheckboxGroup,
-  DatePicker,
-  Dialog,
-  DialogClose,
-  DialogTitle,
-  Radio,
-  RadioGroup,
-} from "@fransek/ui";
 import { Button } from "@fransek/ui/button";
-import { Input } from "@fransek/ui/input";
-import { Select } from "@fransek/ui/select";
-import { Textarea } from "@fransek/ui/textarea";
+import { Checkbox } from "@fransek/ui/checkbox";
+import { Dialog } from "@fransek/ui/dialog";
+import { Radio } from "@fransek/ui/radio";
+import { cn } from "@fransek/ui/utils";
 import { useState } from "react";
-import { submitForm } from "../lib/server-simulator";
+import { ServerErrors, submitForm } from "../lib/server-simulator";
 import { Subtasks } from "./Subtasks";
-
-type ServerErrors = Awaited<ReturnType<typeof submitForm>>["errors"];
+import {
+  FormCheckbox,
+  FormCheckboxGroup,
+  FormDatePicker,
+  FormInput,
+  FormRadioGroup,
+  FormSelect,
+  FormTextarea,
+} from "./form-components";
 
 export function FormExample() {
   const [formData, setFormData] = useState(initialFormData);
@@ -64,16 +63,11 @@ export function FormExample() {
           onChangeAsync: validateSummaryAsync,
         }}
       >
-        {(props) => (
-          <Input
+        {(field) => (
+          <FormInput
             label="Summary"
-            errorMessage={props.errorMessage}
-            onValueChange={props.handleChange}
-            onBlur={props.handleBlur}
-            value={props.value}
-            ref={props.focusRef}
-            isValidating={props.isValidating}
             isValidatingMessage="Checking availability..."
+            field={field}
           />
         )}
       </Field>
@@ -83,49 +77,34 @@ export function FormExample() {
         onChange={(description) =>
           setFormData((prev) => ({ ...prev, description }))
         }
+        submitError={serverErrors.description}
       >
-        {(props) => (
-          <Textarea
-            label="Description"
-            rows={4}
-            errorMessage={props.errorMessage}
-            onValueChange={props.handleChange}
-            onBlur={props.handleBlur}
-            value={props.value}
-            ref={props.focusRef}
-            isValidating={props.isValidating}
-          />
-        )}
+        {(field) => <FormTextarea label="Description" rows={4} field={field} />}
       </Field>
 
       <Field
         state={formData.type}
         onChange={(type) => setFormData((prev) => ({ ...prev, type }))}
+        submitError={serverErrors.type}
         validation={{ onChange: validateType }}
       >
-        {(props) => (
-          <RadioGroup
-            label="Type"
-            errorMessage={props.errorMessage}
-            onValueChange={props.handleChange}
-            onBlur={props.handleBlur}
-            value={props.value}
-            isValidating={props.isValidating}
-          >
-            <Radio value="bug" label="Bug" ref={props.focusRef} />
+        {(field) => (
+          <FormRadioGroup label="Type" field={field}>
+            <Radio value="bug" label="Bug" ref={field.focusRef} />
             <Radio value="feature" label="Feature" />
             <Radio value="improvement" label="Improvement" />
-          </RadioGroup>
+          </FormRadioGroup>
         )}
       </Field>
 
       <Field
         state={formData.priority}
         onChange={(priority) => setFormData((prev) => ({ ...prev, priority }))}
+        submitError={serverErrors.priority}
         validation={{ onChange: validatePriority }}
       >
-        {(props) => (
-          <Select
+        {(field) => (
+          <FormSelect
             label="Priority"
             placeholder="Select priority"
             items={priorities.map(({ value, label, className }) => ({
@@ -139,12 +118,7 @@ export function FormExample() {
                 </span>
               ),
             }))}
-            errorMessage={props.errorMessage}
-            onValueChange={props.handleChange}
-            onBlur={props.handleBlur}
-            value={props.value}
-            ref={props.focusRef}
-            isValidating={props.isValidating}
+            field={field}
           />
         )}
       </Field>
@@ -155,26 +129,17 @@ export function FormExample() {
           onChange={(startDate) =>
             setFormData((prev) => ({ ...prev, startDate }))
           }
-          validation={{
-            onChange: {
-              validator: validateStartDate(formData.dueDate.value),
-              dependencies: [formData.dueDate.value],
-            },
-          }}
+          submitError={serverErrors.startDate}
+          validation={{ onChange: validateStartDate(formData.dueDate.value) }}
         >
-          {(props) => (
-            <DatePicker
+          {(field) => (
+            <FormDatePicker
               label="Start Date"
-              errorMessage={props.errorMessage}
-              onValueChange={props.handleChange}
-              onBlur={props.handleBlur}
-              value={props.value}
-              ref={props.focusRef}
-              isValidating={props.isValidating}
               format={dateFormat}
               calendarProps={{
                 autoFocus: false,
               }}
+              field={field}
             />
           )}
         </Field>
@@ -182,26 +147,17 @@ export function FormExample() {
         <Field
           state={formData.dueDate}
           onChange={(dueDate) => setFormData((prev) => ({ ...prev, dueDate }))}
-          validation={{
-            onChange: {
-              validator: validateDueDate(formData.startDate.value),
-              dependencies: [formData.startDate.value],
-            },
-          }}
+          submitError={serverErrors.dueDate}
+          validation={{ onChange: validateDueDate(formData.startDate.value) }}
         >
-          {(props) => (
-            <DatePicker
+          {(field) => (
+            <FormDatePicker
               label="Due Date"
-              errorMessage={props.errorMessage}
-              onValueChange={props.handleChange}
-              onBlur={props.handleBlur}
-              value={props.value}
-              ref={props.focusRef}
-              isValidating={props.isValidating}
               format={dateFormat}
               calendarProps={{
                 autoFocus: false,
               }}
+              field={field}
             />
           )}
         </Field>
@@ -212,44 +168,34 @@ export function FormExample() {
         onChange={(assignees) =>
           setFormData((prev) => ({ ...prev, assignees }))
         }
+        submitError={serverErrors.assignees}
         validation={{ onChange: validateAssignee }}
         validationMode="dirty"
       >
-        {(props) => (
-          <CheckboxGroup
-            label="Assignees"
-            errorMessage={props.errorMessage}
-            onValueChange={props.handleChange}
-            onBlur={props.handleBlur}
-            value={props.value}
-            isValidating={props.isValidating}
-          >
-            <Checkbox value="alice" label="Alice" ref={props.focusRef} />
+        {(field) => (
+          <FormCheckboxGroup label="Assignees" field={field}>
+            <Checkbox value="alice" label="Alice" ref={field.focusRef} />
             <Checkbox value="bob" label="Bob" />
             <Checkbox value="charlie" label="Charlie" />
-          </CheckboxGroup>
+          </FormCheckboxGroup>
         )}
       </Field>
 
-      <Subtasks formData={formData} setFormData={setFormData} />
+      <Subtasks
+        formData={formData}
+        setFormData={setFormData}
+        serverErrors={serverErrors}
+      />
 
       <Field
-        state={formData.createAnother}
-        onChange={(createAnother) =>
-          setFormData((prev) => ({ ...prev, createAnother }))
+        state={formData.acceptTerms}
+        onChange={(acceptTerms) =>
+          setFormData((prev) => ({ ...prev, acceptTerms }))
         }
+        validation={{ onChange: validateAcceptTerms }}
+        submitError={serverErrors.acceptTerms}
       >
-        {(props) => (
-          <Checkbox
-            label="Create another task"
-            errorMessage={props.errorMessage}
-            onCheckedChange={props.handleChange}
-            onBlur={props.handleBlur}
-            checked={props.value}
-            ref={props.focusRef}
-            isValidating={props.isValidating}
-          />
-        )}
+        {(field) => <FormCheckbox label="Accept Terms" field={field} />}
       </Field>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -267,11 +213,17 @@ export function FormExample() {
 
       <Dialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) {
+            setFormData(initialFormData);
+            window.scrollTo(0, 0);
+          }
+        }}
         popupProps={{ className: "z-10" }}
       >
-        <DialogTitle className="mb-4">Task created!</DialogTitle>
-        <DialogClose render={<Button />}>OK</DialogClose>
+        <Dialog.Title className="mb-4">Task created!</Dialog.Title>
+        <Dialog.Close render={<Button />}>OK</Dialog.Close>
       </Dialog>
     </Form>
   );
