@@ -358,6 +358,34 @@ interface FieldRenderProps<T> extends FieldState<T> {
 
 Attach `focusRef` to the element that should receive focus (for a group of radios or checkboxes, the first one) so the field can be focused when it has an error.
 
+## Zod
+
+Create validators from [Zod](https://zod.dev) schemas (v3, v4 or `zod/mini`) with the helpers exported from `@fransek/form/zod`. Each returns the message of the first issue, or `undefined` if the value passes.
+
+```tsx
+import { zodValidator, zodValidatorAsync } from "@fransek/form/zod";
+import { z } from "zod";
+
+const email = z.string().min(1, "Email is required").email("Invalid email");
+
+const isAvailable = z
+  .string()
+  .refine(async (value) => !(await isTaken(value)), "Email is already taken");
+
+<Field
+  state={state}
+  onChange={setState}
+  validation={{
+    onChange: zodValidator(email),
+    onBlurAsync: zodValidatorAsync(isAvailable),
+  }}
+>
+  {/* ... */}
+</Field>;
+```
+
+Use `zodValidatorAsync` for schemas with async refinements or transforms, since Zod throws when parsing those synchronously. To reuse an object schema, pass its field schemas, e.g. `zodValidator(schema.shape.email)`.
+
 ## Validate a FieldState Manually
 
 For cross-field validation inside a form, prefer validator `dependencies` on
