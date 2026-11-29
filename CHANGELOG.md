@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.9.1](https://github.com/fransek/form/compare/v0.9.0...v0.9.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* add .js extensions to ESM type declarations ([#49](https://github.com/fransek/form/issues/49)) ([d2d6656](https://github.com/fransek/form/commit/d2d6656ac3299eb2e5587d1d3b59db6c7dbcad32))
+
 ## [0.9.0](https://github.com/fransek/form/compare/v0.8.0...v0.9.0) (2026-11-29)
 
 
