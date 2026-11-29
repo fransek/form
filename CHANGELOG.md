@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.11.0](https://github.com/fransek/form/compare/v0.10.0...v0.11.0) (2026-11-29)
+
+
+### Features
+
+* add Zod schema validation helpers ([#53](https://github.com/fransek/form/issues/53)) ([49d08b4](https://github.com/fransek/form/commit/49d08b436cb4b32705467b3800b3dda56ca42566))
+
 ## [0.10.0](https://github.com/fransek/form/compare/v0.9.1...v0.10.0) (2026-11-29)
 
 
