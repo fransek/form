@@ -4,6 +4,18 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.9.0](https://github.com/fransek/form/compare/v0.8.0...v0.9.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* `onChangeDependencies`, `onChangeAsyncDependencies`, `onBlurDependencies` and `onBlurAsyncDependencies` are removed.
+
+### Features
+
+* add chain and chainAsync helpers for combining validators ([#42](https://github.com/fransek/form/issues/42)) ([15f86f6](https://github.com/fransek/form/commit/15f86f6d5beb7818cafb913c33a282b769adab55))
+* pass validator dependencies as { validator, dependencies } ([#41](https://github.com/fransek/form/issues/41)) ([615baba](https://github.com/fransek/form/commit/615baba97ecbf8b7044f9c2b7bda0fc2846c463f))
+
 ## [0.8.0](https://github.com/fransek/form/compare/v0.7.0...v0.8.0) (2026-11-28)
 
 
