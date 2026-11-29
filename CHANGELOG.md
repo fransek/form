@@ -4,6 +4,18 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.8.0](https://github.com/fransek/form/compare/v0.7.0...v0.8.0) (2026-11-28)
+
+
+### Features
+
+* replace validate/commit with validated onSubmit and per-field submitError ([#39](https://github.com/fransek/form/issues/39)) ([6a5821c](https://github.com/fransek/form/commit/6a5821cbb8c49022217a55d58e1ed4a1e205ff74))
+
+
+### Bug Fixes
+
+* in-flight validation handling during form submission ([#37](https://github.com/fransek/form/issues/37)) ([b5f1746](https://github.com/fransek/form/commit/b5f1746acba11f4c81141966e36ff0912e486cd8))
+
 ## [0.7.0](https://github.com/fransek/form/compare/v0.6.0...v0.7.0) (2026-06-20)
 
 
