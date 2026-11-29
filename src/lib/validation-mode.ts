@@ -1,22 +1,23 @@
-import { FieldState, Validation, ValidationMode } from "./types";
+import { ResolvedValidation } from "./field-utils";
+import { FieldState, ValidationMode } from "./types";
 import { validate, validateAsync } from "./validation";
 
 export async function validateFieldState<T>(
   state: FieldState<T>,
-  validation: Validation<T> | undefined,
+  validation: ResolvedValidation<T>,
   skipAsyncValidationOnSubmit: boolean,
 ) {
   const result = validate(state, [
-    validation?.onChange,
-    validation?.onBlur,
-    validation?.onSubmit,
+    validation.onChange,
+    validation.onBlur,
+    validation.onSubmit,
   ]);
 
   if (result.isValid) {
     return await validateAsync(state, [
-      skipAsyncValidationOnSubmit ? undefined : validation?.onChangeAsync,
-      skipAsyncValidationOnSubmit ? undefined : validation?.onBlurAsync,
-      validation?.onSubmitAsync,
+      skipAsyncValidationOnSubmit ? undefined : validation.onChangeAsync,
+      skipAsyncValidationOnSubmit ? undefined : validation.onBlurAsync,
+      validation.onSubmitAsync,
     ]);
   }
 

@@ -111,12 +111,14 @@ export default function Page() {
           setFormData((prev) => ({ ...prev, repeatPassword }))
         }
         validation={{
-          onChange: (repeatPassword) => {
-            if (repeatPassword !== formData.password.value) {
-              return "Passwords do not match";
-            }
+          onChange: {
+            validator: (repeatPassword) => {
+              if (repeatPassword !== formData.password.value) {
+                return "Passwords do not match";
+              }
+            },
+            dependencies: [formData.password.value],
           },
-          onChangeDependencies: [formData.password.value],
         }}
       >
         {(props) => (

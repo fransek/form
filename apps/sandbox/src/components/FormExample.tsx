@@ -156,8 +156,10 @@ export function FormExample() {
             setFormData((prev) => ({ ...prev, startDate }))
           }
           validation={{
-            onChange: validateStartDate(formData.dueDate.value),
-            onChangeDependencies: [formData.dueDate.value],
+            onChange: {
+              validator: validateStartDate(formData.dueDate.value),
+              dependencies: [formData.dueDate.value],
+            },
           }}
         >
           {(props) => (
@@ -181,8 +183,10 @@ export function FormExample() {
           state={formData.dueDate}
           onChange={(dueDate) => setFormData((prev) => ({ ...prev, dueDate }))}
           validation={{
-            onChange: validateDueDate(formData.startDate.value),
-            onChangeDependencies: [formData.startDate.value],
+            onChange: {
+              validator: validateDueDate(formData.startDate.value),
+              dependencies: [formData.startDate.value],
+            },
           }}
         >
           {(props) => (

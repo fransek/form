@@ -1,4 +1,9 @@
-import { Validation } from "./types";
+import {
+  AsyncValidator,
+  SyncValidator,
+  Validation,
+  ValidationHook,
+} from "./types";
 
 export type DependencyValidationHook =
   | "onChange"
@@ -27,14 +32,50 @@ function haveDependenciesChanged(
   );
 }
 
-export function getDependenciesByHook<T>(
+/**
+ * {@link Validation} with every hook normalized to a plain validator function,
+ * and the dependencies of each hook collected separately.
+ */
+export interface ResolvedValidation<T> {
+  onChange?: SyncValidator<T>;
+  onChangeAsync?: AsyncValidator<T>;
+  onBlur?: SyncValidator<T>;
+  onBlurAsync?: AsyncValidator<T>;
+  onSubmit?: SyncValidator<T>;
+  onSubmitAsync?: AsyncValidator<T>;
+  dependencies: DependenciesByHook;
+}
+
+function resolveHook<V extends (...args: never[]) => unknown>(
+  hook: ValidationHook<V> | undefined,
+): { validator?: V; dependencies?: readonly unknown[] } {
+  if (typeof hook === "function") {
+    return { validator: hook };
+  }
+  return { validator: hook?.validator, dependencies: hook?.dependencies };
+}
+
+export function resolveValidation<T>(
   validation: Validation<T> | undefined,
-): DependenciesByHook {
+): ResolvedValidation<T> {
+  const onChange = resolveHook(validation?.onChange);
+  const onChangeAsync = resolveHook(validation?.onChangeAsync);
+  const onBlur = resolveHook(validation?.onBlur);
+  const onBlurAsync = resolveHook(validation?.onBlurAsync);
+
   return {
-    onChange: validation?.onChangeDependencies,
-    onBlur: validation?.onBlurDependencies,
-    onChangeAsync: validation?.onChangeAsyncDependencies,
-    onBlurAsync: validation?.onBlurAsyncDependencies,
+    onChange: onChange.validator,
+    onChangeAsync: onChangeAsync.validator,
+    onBlur: onBlur.validator,
+    onBlurAsync: onBlurAsync.validator,
+    onSubmit: validation?.onSubmit,
+    onSubmitAsync: validation?.onSubmitAsync,
+    dependencies: {
+      onChange: onChange.dependencies,
+      onChangeAsync: onChangeAsync.dependencies,
+      onBlur: onBlur.dependencies,
+      onBlurAsync: onBlurAsync.dependencies,
+    },
   };
 }
 
@@ -78,22 +119,22 @@ export async function getAsyncValidationError<T>(
 
 export function getSyncValidators<T>(
   changedHooks: DependencyValidationHook[],
-  validation: Validation<T> | undefined,
+  validation: ResolvedValidation<T>,
 ) {
   return [
-    changedHooks.includes("onChange") ? validation?.onChange : undefined,
-    changedHooks.includes("onBlur") ? validation?.onBlur : undefined,
+    changedHooks.includes("onChange") ? validation.onChange : undefined,
+    changedHooks.includes("onBlur") ? validation.onBlur : undefined,
   ];
 }
 
 export function getAsyncValidators<T>(
   changedHooks: DependencyValidationHook[],
-  validation: Validation<T> | undefined,
+  validation: ResolvedValidation<T>,
 ) {
   return [
     changedHooks.includes("onChangeAsync")
-      ? validation?.onChangeAsync
+      ? validation.onChangeAsync
       : undefined,
-    changedHooks.includes("onBlurAsync") ? validation?.onBlurAsync : undefined,
+    changedHooks.includes("onBlurAsync") ? validation.onBlurAsync : undefined,
   ];
 }

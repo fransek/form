@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -12,9 +13,9 @@ import {
   getAsyncValidationError,
   getAsyncValidators,
   getChangedDependencyHooks,
-  getDependenciesByHook,
   getSyncValidationError,
   getSyncValidators,
+  resolveValidation,
 } from "./field-utils";
 import { useFormContext } from "./form-context";
 import { FieldProps, FieldState } from "./types";
@@ -47,11 +48,16 @@ export function Field<T>(props: FieldProps<T>) {
     state,
     submitError,
     onChange,
-    validation,
+    validation: validationProp,
     debounceMs = formDebounceMs ?? 500,
     validationMode = formValidationMode ?? "touchedAndDirty",
     skipAsyncValidationOnSubmit = formSkipAsyncValidationOnSubmit ?? false,
   } = props;
+
+  const validation = useMemo(
+    () => resolveValidation(validationProp),
+    [validationProp],
+  );
 
   const stateRef = useRef(state);
   const validationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -61,7 +67,7 @@ export function Field<T>(props: FieldProps<T>) {
   const isValidatingOnBlurRef = useRef(false);
   const isValidatingOnChangeRef = useRef(false);
   const previousDependenciesRef = useRef<DependenciesByHook>(
-    getDependenciesByHook(validation),
+    validation.dependencies,
   );
   const pendingValidationRef = useRef<FieldState<T> | null>(null);
   const focusElementRef = useRef<HTMLElement | null>(null);
@@ -196,7 +202,7 @@ export function Field<T>(props: FieldProps<T>) {
 
   useEffect(() => {
     function getChangedHooks() {
-      const currentDependenciesByHook = getDependenciesByHook(validation);
+      const currentDependenciesByHook = validation.dependencies;
       const previousDependenciesByHook = previousDependenciesRef.current;
       previousDependenciesRef.current = currentDependenciesByHook;
       const changedHooks = getChangedDependencyHooks(
@@ -279,9 +285,9 @@ export function Field<T>(props: FieldProps<T>) {
   }, []);
 
   function validateOnChange(value: T) {
-    const errorMessage = validation?.onChange?.(value);
+    const errorMessage = validation.onChange?.(value);
     const willValidateAsync = Boolean(
-      validation?.onChangeAsync && !errorMessage,
+      validation.onChangeAsync && !errorMessage,
     );
 
     updateState({
@@ -298,7 +304,7 @@ export function Field<T>(props: FieldProps<T>) {
   function validateOnChangeAsync(value: T, currentValidation: number) {
     isValidatingOnChangeRef.current = true;
     validationTimeoutRef.current = setTimeout(async () => {
-      const asyncErrorMessage = await validation?.onChangeAsync?.(value);
+      const asyncErrorMessage = await validation.onChangeAsync?.(value);
 
       if (currentValidation !== validationIdRef.current) {
         settleIsValidating();
@@ -343,12 +349,12 @@ export function Field<T>(props: FieldProps<T>) {
   function validateOnBlur() {
     let errorMessage =
       stateRef.current.errorMessage ||
-      validation?.onBlur?.(stateRef.current.value);
+      validation.onBlur?.(stateRef.current.value);
 
     if (
       !errorMessage &&
       shouldValidateChangeOnBlur(stateRef.current, validationMode) &&
-      validation?.onChange
+      validation.onChange
     ) {
       errorMessage = validation.onChange(stateRef.current.value);
     }
@@ -361,13 +367,13 @@ export function Field<T>(props: FieldProps<T>) {
 
     const asyncValidations: Promise<React.ReactNode>[] = [];
 
-    if (validation?.onBlurAsync) {
+    if (validation.onBlurAsync) {
       asyncValidations.push(validation.onBlurAsync(stateRef.current.value));
     }
 
     if (
       shouldValidateChangeOnBlur(stateRef.current, validationMode) &&
-      validation?.onChangeAsync
+      validation.onChangeAsync
     ) {
       asyncValidations.push(validation.onChangeAsync(stateRef.current.value));
     }
@@ -387,10 +393,7 @@ export function Field<T>(props: FieldProps<T>) {
 
     let errorMessage = validateOnBlur();
 
-    if (
-      !errorMessage &&
-      (validation?.onBlurAsync || validation?.onChangeAsync)
-    ) {
+    if (!errorMessage && (validation.onBlurAsync || validation.onChangeAsync)) {
       errorMessage = await validateOnBlurAsync(errorMessage);
     }
 
