@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  chain,
+  chainAsync,
   createFieldState,
   shouldValidate,
   validate,
@@ -222,6 +224,80 @@ describe("fieldState", () => {
 
       expect(result.isValid).toBe(true);
       expect(result.errorMessage).toBeUndefined();
+    });
+  });
+
+  describe("chain", () => {
+    it("returns undefined when all validators pass", () => {
+      const validator = chain<string>(
+        () => undefined,
+        () => "",
+        undefined,
+      );
+      expect(validator("x")).toBeUndefined();
+    });
+
+    it("returns the first error and skips the remaining validators", () => {
+      const first = vi.fn(() => undefined);
+      const second = vi.fn(() => "second");
+      const third = vi.fn(() => "third");
+
+      expect(chain(first, second, third)("x")).toBe("second");
+      expect(first).toHaveBeenCalledWith("x");
+      expect(second).toHaveBeenCalledWith("x");
+      expect(third).not.toHaveBeenCalled();
+    });
+
+    it("composes with validate", () => {
+      const result = validate(
+        createFieldState(""),
+        chain<string>((v) => (v ? undefined : "Required")),
+      );
+      expect(result.errorMessage).toBe("Required");
+      expect(result.isValid).toBe(false);
+    });
+  });
+
+  describe("chainAsync", () => {
+    it("resolves undefined when all validators pass", async () => {
+      const validator = chainAsync<string>(
+        () => undefined,
+        async () => undefined,
+        undefined,
+      );
+      await expect(validator("x")).resolves.toBeUndefined();
+    });
+
+    it("runs sync and async validators sequentially and stops at the first error", async () => {
+      const calls: string[] = [];
+      const first = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        calls.push("first");
+        return undefined;
+      });
+      const second = vi.fn(() => {
+        calls.push("second");
+        return "second";
+      });
+      const third = vi.fn(async () => "third");
+
+      await expect(chainAsync(first, second, third)("x")).resolves.toBe(
+        "second",
+      );
+      expect(calls).toEqual(["first", "second"]);
+      expect(third).not.toHaveBeenCalled();
+    });
+
+    it("composes with validateAsync", async () => {
+      const result = await validateAsync(
+        createFieldState("taken"),
+        chainAsync<string>(
+          (v) => (v ? undefined : "Required"),
+          async (v) => (v === "taken" ? "Already taken" : undefined),
+        ),
+      );
+      expect(result.errorMessage).toBe("Already taken");
+      expect(result.isValid).toBe(false);
     });
   });
 });
