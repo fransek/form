@@ -4,6 +4,17 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [1.0.0](https://github.com/fransek/form/compare/v0.8.0...v1.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* `onChangeDependencies`, `onChangeAsyncDependencies`, `onBlurDependencies` and `onBlurAsyncDependencies` are removed.
+
+### Features
+
+* pass validator dependencies as { validator, dependencies } ([#41](https://github.com/fransek/form/issues/41)) ([615baba](https://github.com/fransek/form/commit/615baba97ecbf8b7044f9c2b7bda0fc2846c463f))
+
 ## [0.8.0](https://github.com/fransek/form/compare/v0.7.0...v0.8.0) (2026-11-28)
 
 
