@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.10.0](https://github.com/fransek/form/compare/v0.9.1...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* export SyncValidatorWithDependencies and AsyncValidatorWithDependencies types ([#51](https://github.com/fransek/form/issues/51)) ([74d17be](https://github.com/fransek/form/commit/74d17bee125afd6d9c89e3953468a230f185c2cb))
+
 ## [0.9.1](https://github.com/fransek/form/compare/v0.9.0...v0.9.1) (2026-11-29)
 
 
