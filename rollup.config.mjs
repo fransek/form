@@ -55,8 +55,8 @@ const addDeclarationExtensions = () => ({
 
 /** @type {() => import('rollup').RollupOptions} */
 const createConfig = (format, dir) => ({
-  input: "src/index.ts",
-  external: ["react"],
+  input: ["src/index.ts", "src/zod.ts"],
+  external: ["react", "zod"],
   output: {
     dir,
     format,
