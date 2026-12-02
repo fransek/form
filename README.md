@@ -385,6 +385,53 @@ const isAvailable = z
 
 Use `zodValidatorAsync` for schemas with async refinements or transforms, since Zod throws when parsing those synchronously. To reuse an object schema, pass its field schemas, e.g. `zodValidator(schema.shape.email)`.
 
+### Object schemas and cross-field rules
+
+To validate a field against a whole object schema, including refinements that
+compare fields, use `zodSchemaValidator(schema, values, path)`. It parses
+`values` with the field's current value placed at `path`, and returns the first
+issue at that path. Issues of other fields are ignored.
+
+```tsx
+import { zodSchemaValidator } from "@fransek/form/zod";
+
+const schema = z
+  .object({
+    password: z.string().min(8, "At least 8 characters"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, {
+    message: "Passwords do not match",
+    path: ["confirm"],
+  });
+
+// Build the values from the field states you own.
+const values = { password: form.password.value, confirm: form.confirm.value };
+
+<Field
+  state={form.confirm}
+  onChange={setConfirm}
+  validation={{
+    onChange: {
+      validator: zodSchemaValidator(schema, values, "confirm"),
+      dependencies: [values.password], // revalidate when the password changes
+    },
+  }}
+>
+  {/* ... */}
+</Field>;
+```
+
+- `path` is a key (`"confirm"`) or a path into nested objects and arrays
+  (`["items", index, "name"]`).
+- Pass the values the field's rules depend on as `dependencies`, so the field
+  revalidates when they change.
+- Zod runs object-level refinements (`.refine`/`.superRefine`) only once the
+  object's shape is valid. In the example, "Passwords do not match" appears
+  only once the password passes its own checks.
+- Use `zodSchemaValidatorAsync` for schemas with async refinements or
+  transforms.
+
 ## Validate a FieldState Manually
 
 For cross-field validation inside a form, prefer validator `dependencies` on
