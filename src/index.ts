@@ -13,12 +13,14 @@ export type {
   FormStateProps,
   SyncValidator,
   SyncValidatorWithDependencies,
+  UseFormResult,
   Validation,
   ValidationHook,
   ValidationMode,
   Validator,
   ValidatorWithDependencies,
 } from "./lib/types";
+export { useForm } from "./lib/use-form";
 export {
   chain,
   chainAsync,

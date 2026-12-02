@@ -31,6 +31,11 @@ export interface FormContextValue {
   subscribe: (listener: () => void) => () => void;
   /** Returns the current aggregate state snapshot. */
   getAggregateSnapshot: () => FormAggregateState;
+  /**
+   * Runs submit-time validation on every registered field without submitting.
+   * Resolves with whether all fields are valid.
+   */
+  validate: () => Promise<boolean>;
 }
 
 export const FormContext = React.createContext<FormContextValue>({
@@ -39,6 +44,7 @@ export const FormContext = React.createContext<FormContextValue>({
   reportFieldState: () => {},
   subscribe: () => () => {},
   getAggregateSnapshot: () => EMPTY_AGGREGATE,
+  validate: async () => true,
 });
 
 export function useFormContext() {

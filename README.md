@@ -12,13 +12,14 @@ npm install @fransek/form
 
 `@fransek/form` is a headless form library for React. It manages field state and validation without rendering any UI — you stay in full control of markup and styling.
 
-The entire API is three components and six utilities:
+The entire API is three components, one hook and six utilities:
 
 | Export                                    | Description                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `<Form>`                                  | Wraps a `<form>`, coordinates submit-time validation across all fields                                                                |
 | `<Field>`                                 | Headless field component. Manages validation lifecycle via a render prop                                                              |
 | `<FormState>`                             | Reactively exposes aggregate form state (`isValid`/`isTouched`/`isDirty`/`isValidating`/`isSubmitting`/`canSubmit`) via a render prop |
+| `useForm()`                               | Returns form actions, e.g. `validate()` to validate the form without submitting it                                                    |
 | `createFieldState(initialValue)`          | Creates the initial `FieldState` for a field                                                                                          |
 | `validate(state, validators, mode?)`      | Runs synchronous validators outside of a `<Field>`                                                                                    |
 | `validateAsync(state, validators, mode?)` | Runs async validators outside of a `<Field>`                                                                                          |
@@ -296,6 +297,55 @@ inside `onSubmit` (e.g. after a successful submit) is not overwritten. Submittin
 [Aggregate Form State](#aggregate-form-state)) is `true` from the moment the
 form is submitted until validation and the returned promise settle, even if it
 rejects.
+
+### Validating without submitting
+
+`useForm()` returns a `validate` function for the surrounding `<Form>`. It
+validates every mounted field exactly like a submit does: it shows errors and
+focuses the first invalid field (unless `focusFirstError` is `false`). It
+resolves with whether all fields are valid. It does not call `onSubmit`.
+
+Because only mounted fields are validated, this works well for multi-step
+forms, where each step validates just its own fields:
+
+```tsx
+import { Form, useForm } from "@fransek/form";
+
+function Wizard() {
+  const [step, setStep] = useState(0);
+
+  return (
+    <Form onSubmit={() => save(/* ... */)}>
+      {step === 0 && <NameFields />}
+      {step === 1 && <ContactFields />}
+      <WizardButtons step={step} onNext={() => setStep(step + 1)} />
+    </Form>
+  );
+}
+
+function WizardButtons({ step, onNext }: { step: number; onNext: () => void }) {
+  const { validate } = useForm();
+
+  if (step === 1) {
+    return <button type="submit">Finish</button>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        if (await validate()) onNext();
+      }}
+    >
+      Next
+    </button>
+  );
+}
+```
+
+`validate` resolves with `false` without validating while a submit is in
+progress, and with `true` when called outside a `<Form>`. It doesn't change
+`isSubmitting`.
 
 ## Aggregate Form State
 
