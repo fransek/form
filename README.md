@@ -221,7 +221,7 @@ the repeat-password field value itself stays the same.
   debounceMs={500} // default async debounce for all fields
   skipAsyncValidationOnSubmit // optional default for all fields
   focusFirstError // focus the first invalid field (default true)
-  scrollOffset={100} // scroll offset when focusing (default 100)
+  scrollOffset={100} // distance from the top of the scroll container when focusing (default 100)
 >
   <Field state={formData.email} onChange={/* ... */}>
     {/* ... */}
@@ -288,6 +288,10 @@ flight.
 
 Once `onSubmit` settles, `<Form>` focuses the first invalid field (unless
 `focusFirstError` is `false`).
+
+When focusing an invalid field, `<Form>` scrolls it to `scrollOffset` pixels
+below the top of its nearest scroll container, such as a modal or a scrollable
+panel, or of the window if it has none.
 
 Validation results are applied before `onSubmit` runs, so resetting form state
 inside `onSubmit` (e.g. after a successful submit) is not overwritten. Submitting again while a submit is in progress is ignored.
@@ -441,16 +445,14 @@ setItems((prev) => [...prev, { id: nextId++, state: createFieldState("") }]);
 
 // Render
 {
-  items.map((item, index) => (
+  items.map((item) => (
     <Field
       key={item.id}
       state={item.state}
       onChange={(state) =>
-        setItems((prev) => {
-          const next = [...prev];
-          next[index].state = state;
-          return next;
-        })
+        setItems((prev) =>
+          prev.map((i) => (i.id === item.id ? { ...i, state } : i)),
+        )
       }
       validation={{ onChange: required }}
     >
@@ -465,4 +467,45 @@ setItems((prev) => [...prev, { id: nextId++, state: createFieldState("") }]);
     </Field>
   ));
 }
+```
+
+Update items by id rather than by index, so an update from a field whose row
+has moved (or an async validation that settles after a row was removed) is
+applied to the right item.
+
+Fields only take part in submit-time validation while they are mounted. Fields
+that are hidden or unmounted (e.g. inactive steps of a wizard or collapsed
+sections) are intentionally not validated.
+
+## Resetting & Initial Values
+
+Because you own the field state, resetting a field is just replacing its state:
+
+```tsx
+const initial = { name: "", email: "" };
+
+const [name, setName] = useState(createFieldState(initial.name));
+const [email, setEmail] = useState(createFieldState(initial.email));
+
+function reset() {
+  setName(createFieldState(initial.name));
+  setEmail(createFieldState(initial.email));
+}
+
+<Form
+  onSubmit={async () => {
+    await save({ name: name.value, email: email.value });
+    reset(); // validation results are applied before onSubmit, so this sticks
+  }}
+>
+  {/* ... */}
+</Form>;
+```
+
+`isDirty` means the field has been changed by the user at some point. It does
+not track whether the value differs from its initial value. If you need that,
+compare against the initial value yourself:
+
+```ts
+const hasChanges = name.value !== initial.name || email.value !== initial.email;
 ```
