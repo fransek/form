@@ -15,6 +15,7 @@ import {
   getSyncValidationError,
   getSyncValidators,
   resolveValidation,
+  useStableCallback,
 } from "./field-utils";
 import { useFormContext } from "./form-context";
 import {
@@ -106,12 +107,14 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
   const validationRef = useRef(validation);
   const skipAsyncValidationOnSubmitRef = useRef(skipAsyncValidationOnSubmit);
 
-  const updateState = useCallback(
-    (overrides: Partial<FieldState<T>>) => {
-      onChange({ ...stateRef.current, ...overrides });
-    },
-    [onChange],
-  );
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // Stable, so that an inline `onChange` prop doesn't change the identity of
+  // the handlers below or rerun the dependency validation effect.
+  const updateState = useCallback((overrides: Partial<FieldState<T>>) => {
+    onChangeRef.current({ ...stateRef.current, ...overrides });
+  }, []);
 
   const updateStateRef = useRef(updateState);
 
@@ -333,7 +336,7 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
     }, debounceMs);
   }
 
-  function handleChange(value: T) {
+  function handleChangeImpl(value: T) {
     if (validationTimeoutRef.current) {
       clearValidationTimeout();
     }
@@ -392,7 +395,7 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
     return errorMessage;
   }
 
-  async function handleBlur() {
+  async function handleBlurImpl() {
     if (!shouldValidateOnBlur(stateRef.current, validationMode)) {
       updateState({ isTouched: true });
       return;
@@ -428,9 +431,14 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
     });
   }
 
-  const focusRef = (el: HTMLElement | null) => {
+  // The handlers keep the same identity across renders, so they can be
+  // passed to memoized components, while always running the latest logic.
+  const handleChange = useStableCallback(handleChangeImpl);
+  const handleBlur = useStableCallback(handleBlurImpl);
+
+  const focusRef = useCallback((el: HTMLElement | null) => {
     focusElementRef.current = el;
-  };
+  }, []);
 
   return {
     ...state,

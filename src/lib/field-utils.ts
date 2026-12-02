@@ -1,3 +1,4 @@
+import { useCallback, useInsertionEffect, useRef } from "react";
 import {
   AsyncValidator,
   SyncValidator,
@@ -137,4 +138,20 @@ export function getAsyncValidators<T>(
       : undefined,
     changedHooks.includes("onBlurAsync") ? validation.onBlurAsync : undefined,
   ];
+}
+
+/**
+ * Returns a function with a stable identity that always calls the latest
+ * `callback`. Meant for event handlers, which are not called during render.
+ */
+export function useStableCallback<A extends unknown[], R>(
+  callback: (...args: A) => R,
+): (...args: A) => R {
+  const callbackRef = useRef(callback);
+  // Insertion effects run before layout effects and event handlers, so the
+  // latest callback is in place by the time anything can call it.
+  useInsertionEffect(() => {
+    callbackRef.current = callback;
+  });
+  return useCallback((...args: A) => callbackRef.current(...args), []);
 }
