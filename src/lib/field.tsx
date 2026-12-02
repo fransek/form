@@ -17,7 +17,12 @@ import {
   resolveValidation,
 } from "./field-utils";
 import { useFormContext } from "./form-context";
-import { FieldProps, FieldState } from "./types";
+import {
+  FieldProps,
+  FieldRenderProps,
+  FieldState,
+  UseFieldOptions,
+} from "./types";
 import { shouldValidate } from "./validation";
 import {
   shouldValidateChangeOnBlur,
@@ -31,8 +36,37 @@ import {
  *
  * Connects to a parent {@link Form} for submit validation coordination.
  * Passes current field state and event handlers to the `children` render function.
+ * Equivalent to calling {@link useField} and rendering the result.
  */
-export function Field<T>(props: FieldProps<T>) {
+export function Field<T>({ children, ...options }: FieldProps<T>) {
+  return children(useField(options));
+}
+
+/**
+ * Hook version of {@link Field}. Manages the validation lifecycle of a field
+ * whose state you own, and returns the field state together with the event
+ * handlers to wire up to your input.
+ *
+ * Connects to a parent {@link Form} for submit validation coordination.
+ *
+ * @example
+ * ```tsx
+ * const { value, handleChange, handleBlur, focusRef } = useField({
+ *   state,
+ *   onChange: setState,
+ *   validation: { onChange: required },
+ * });
+ * return (
+ *   <input
+ *     value={value}
+ *     onChange={(e) => handleChange(e.target.value)}
+ *     onBlur={handleBlur}
+ *     ref={focusRef}
+ *   />
+ * );
+ * ```
+ */
+export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
   const {
     registerField,
     deregisterField,
@@ -43,14 +77,13 @@ export function Field<T>(props: FieldProps<T>) {
   } = useFormContext();
 
   const {
-    children,
     state,
     onChange,
     validation: validationProp,
     debounceMs = formDebounceMs ?? 500,
     validationMode = formValidationMode ?? "touchedAndDirty",
     skipAsyncValidationOnSubmit = formSkipAsyncValidationOnSubmit ?? false,
-  } = props;
+  } = options;
 
   const validation = useMemo(
     () => resolveValidation(validationProp),
@@ -399,10 +432,10 @@ export function Field<T>(props: FieldProps<T>) {
     focusElementRef.current = el;
   };
 
-  return children({
+  return {
     ...state,
     handleChange,
     handleBlur,
     focusRef,
-  });
+  };
 }

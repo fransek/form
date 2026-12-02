@@ -1,6 +1,6 @@
-export { Field } from "./lib/field";
+export { Field, useField } from "./lib/field";
 export { Form } from "./lib/form";
-export { FormState } from "./lib/form-state";
+export { FormState, useFormState } from "./lib/form-state";
 export type {
   AsyncValidator,
   AsyncValidatorWithDependencies,
@@ -13,6 +13,7 @@ export type {
   FormStateProps,
   SyncValidator,
   SyncValidatorWithDependencies,
+  UseFieldOptions,
   Validation,
   ValidationHook,
   ValidationMode,
