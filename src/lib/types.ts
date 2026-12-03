@@ -146,6 +146,9 @@ export interface FieldProps<T> {
   skipAsyncValidationOnSubmit?: boolean;
 }
 
+/** Options for the {@link useField} hook: the {@link FieldProps} without `children`. */
+export type UseFieldOptions<T> = Omit<FieldProps<T>, "children">;
+
 /** A synchronous validator function. Returns an error message if validation fails, or a falsy value if it passes. */
 export type SyncValidator<T> = (value: T) => React.ReactNode;
 /** An asynchronous validator function. Resolves with an error message if validation fails, or a falsy value if it passes. */

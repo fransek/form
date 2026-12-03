@@ -12,13 +12,15 @@ npm install @fransek/form
 
 `@fransek/form` is a headless form library for React. It manages field state and validation without rendering any UI — you stay in full control of markup and styling.
 
-The entire API is three components, one hook and six utilities:
+The entire API is three components, three hooks and six utilities:
 
 | Export                                    | Description                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `<Form>`                                  | Wraps a `<form>`, coordinates submit-time validation across all fields                                                                |
 | `<Field>`                                 | Headless field component. Manages validation lifecycle via a render prop                                                              |
 | `<FormState>`                             | Reactively exposes aggregate form state (`isValid`/`isTouched`/`isDirty`/`isValidating`/`isSubmitting`/`canSubmit`) via a render prop |
+| `useField(options)`                       | Hook version of `<Field>`: returns the field state and handlers instead of using a render prop                                        |
+| `useFormState()`                          | Hook version of `<FormState>`: returns the aggregate form state                                                                       |
 | `useForm()`                               | Returns form actions, e.g. `validate()` to validate the form without submitting it                                                    |
 | `createFieldState(initialValue)`          | Creates the initial `FieldState` for a field                                                                                          |
 | `validate(state, validators, mode?)`      | Runs synchronous validators outside of a `<Field>`                                                                                    |
@@ -406,6 +408,62 @@ interface FieldRenderProps<T> extends FieldState<T> {
 ```
 
 Attach `focusRef` to the element that should receive focus (for a group of radios or checkboxes, the first one) so the field can be focused when it has an error.
+
+## Hooks
+
+`<Field>` and `<FormState>` have hook equivalents. They behave identically, so
+pick whichever reads better. The hooks are handy for building reusable input
+components without nesting render props.
+
+```tsx
+import { FieldState, useField, useFormState } from "@fransek/form";
+
+function TextInput({
+  label,
+  state,
+  onChange,
+}: {
+  label: string;
+  state: FieldState<string>;
+  onChange: (state: FieldState<string>) => void;
+}) {
+  const { value, errorMessage, handleChange, handleBlur, focusRef } = useField({
+    state,
+    onChange,
+    validation: { onChange: required },
+  });
+
+  return (
+    <label>
+      {label}
+      <input
+        value={value}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={handleBlur}
+        ref={focusRef}
+      />
+      {errorMessage && <p>{errorMessage}</p>}
+    </label>
+  );
+}
+
+function SubmitButton() {
+  const { canSubmit, isSubmitting } = useFormState();
+  return (
+    <button type="submit" disabled={!canSubmit}>
+      {isSubmitting ? "Submitting…" : "Submit"}
+    </button>
+  );
+}
+```
+
+`useField` takes the same options as `<Field>` except `children`, and returns
+the same `FieldRenderProps<T>` the render prop receives. Destructure the result
+as above. `eslint-plugin-react-hooks` treats an object holding `focusRef` as a
+ref, and reports reads such as `field.value` during render.
+
+`useFormState` must be called inside a `<Form>`. It re-renders the component
+only when the aggregate state changes.
 
 ## Zod
 
