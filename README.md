@@ -480,6 +480,19 @@ function BigForm() {
 renders, even when `onChange` or `validation` are passed inline. You can pass
 them on to memoized input components too.
 
+### React Compiler
+
+With the [React Compiler](https://react.dev/learn/react-compiler), you don't
+need the manual `memo` and `useCallback` from the example above. The compiler
+memoizes components and callbacks for you, including inline setters like
+`(email) => setForm((prev) => ({ ...prev, email }))`. Because the field
+handlers keep a stable identity, compiled components that receive them can
+still skip re-rendering.
+
+The compiler's lint rules (`eslint-plugin-react-hooks`) treat the object
+returned by `useField` as a ref, because it holds `focusRef`. Destructure the
+result, as in the examples, rather than reading `field.value` during render.
+
 ## Zod
 
 Create validators from [Zod](https://zod.dev) schemas (v3, v4 or `zod/mini`) with the helpers exported from `@fransek/form/zod`. Each returns the message of the first issue, or `undefined` if the value passes.
