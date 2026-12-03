@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useFormContext } from "./form-context";
-import { FormStateProps } from "./types";
+import { FormAggregateState, FormStateProps } from "./types";
 
 /**
  * Reactively computes the aggregate state of a {@link Form} and exposes it to
@@ -25,11 +25,33 @@ import { FormStateProps } from "./types";
  * ```
  */
 export function FormState({ children }: FormStateProps) {
+  return children(useFormState());
+}
+
+/**
+ * Hook version of {@link FormState}. Returns the aggregate state of the
+ * surrounding {@link Form}.
+ *
+ * Must be called inside a {@link Form}. Re-renders the component only when
+ * the aggregate state changes.
+ *
+ * @example
+ * ```tsx
+ * function SubmitButton() {
+ *   const { canSubmit, isSubmitting } = useFormState();
+ *   return (
+ *     <button type="submit" disabled={!canSubmit}>
+ *       {isSubmitting ? "Submitting…" : "Submit"}
+ *     </button>
+ *   );
+ * }
+ * ```
+ */
+export function useFormState(): FormAggregateState {
   const { subscribe, getAggregateSnapshot } = useFormContext();
-  const state = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
     getAggregateSnapshot,
     getAggregateSnapshot,
   );
-  return children(state);
 }
