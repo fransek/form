@@ -415,6 +415,84 @@ ref, and reports reads such as `field.value` during render.
 `useFormState` must be called inside a `<Form>`. It re-renders the component
 only when the aggregate state changes.
 
+## Performance
+
+Field state lives in your component, so by default every change re-renders the
+component that holds it. That's usually the whole form. For most forms this
+doesn't matter. For large forms, split each field into a memoized component
+and give it a stable setter. A change then re-renders only the field that
+changed:
+
+```tsx
+import { FieldState, useField } from "@fransek/form";
+import { memo, useCallback, useState } from "react";
+
+const TextField = memo(function TextField({
+  state,
+  onChange,
+}: {
+  state: FieldState<string>;
+  onChange: (state: FieldState<string>) => void;
+}) {
+  const { value, errorMessage, handleChange, handleBlur, focusRef } = useField({
+    state,
+    onChange,
+    validation: { onChange: required },
+  });
+  return (
+    <>
+      <input
+        value={value}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={handleBlur}
+        ref={focusRef}
+      />
+      {errorMessage && <p>{errorMessage}</p>}
+    </>
+  );
+});
+
+function BigForm() {
+  const [form, setForm] = useState({
+    name: createFieldState(""),
+    email: createFieldState(""),
+  });
+
+  const setName = useCallback(
+    (name: FieldState<string>) => setForm((prev) => ({ ...prev, name })),
+    [],
+  );
+  const setEmail = useCallback(
+    (email: FieldState<string>) => setForm((prev) => ({ ...prev, email })),
+    [],
+  );
+
+  return (
+    <Form onSubmit={/* ... */}>
+      <TextField state={form.name} onChange={setName} />
+      <TextField state={form.email} onChange={setEmail} />
+    </Form>
+  );
+}
+```
+
+`handleChange`, `handleBlur` and `focusRef` keep the same identity across
+renders, even when `onChange` or `validation` are passed inline. You can pass
+them on to memoized input components too.
+
+### React Compiler
+
+With the [React Compiler](https://react.dev/learn/react-compiler), you don't
+need the manual `memo` and `useCallback` from the example above. The compiler
+memoizes components and callbacks for you, including inline setters like
+`(email) => setForm((prev) => ({ ...prev, email }))`. Because the field
+handlers keep a stable identity, compiled components that receive them can
+still skip re-rendering.
+
+The compiler's lint rules (`eslint-plugin-react-hooks`) treat the object
+returned by `useField` as a ref, because it holds `focusRef`. Destructure the
+result, as in the examples, rather than reading `field.value` during render.
+
 ## Zod
 
 Create validators from [Zod](https://zod.dev) schemas (v3, v4 or `zod/mini`) with the helpers exported from `@fransek/form/zod`. Each returns the message of the first issue, or `undefined` if the value passes.

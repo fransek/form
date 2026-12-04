@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useField } from "./field";
 import { Form } from "./form";
@@ -163,5 +163,153 @@ describe("useFormState", () => {
 
     expect(button).toHaveAttribute("data-cansubmit", "true");
     expect(button).toHaveAttribute("data-isvalid", "true");
+  });
+});
+
+describe("stable handlers", () => {
+  it("should keep handler identities stable across renders with inline props", async () => {
+    const user = userEvent.setup();
+    const seen = {
+      handleChange: new Set<unknown>(),
+      handleBlur: new Set<unknown>(),
+      focusRef: new Set<unknown>(),
+    };
+
+    function Probe() {
+      const [state, setState] = useState(createFieldState(""));
+      const { value, handleChange, handleBlur, focusRef } = useField({
+        state,
+        // Inline props get a new identity on every render.
+        onChange: (next) => setState(next),
+        validation: { onChange: required },
+        validationMode: "dirty",
+      });
+      useEffect(() => {
+        seen.handleChange.add(handleChange);
+        seen.handleBlur.add(handleBlur);
+        seen.focusRef.add(focusRef);
+      });
+      return (
+        <input
+          data-testid="input"
+          value={value}
+          ref={focusRef}
+          onChange={(e) => handleChange(e.target.value)}
+          onBlur={handleBlur}
+        />
+      );
+    }
+
+    render(<Probe />);
+    const input = screen.getByTestId("input");
+    await user.type(input, "abc");
+    await user.tab();
+
+    expect(input).toHaveValue("abc");
+    expect(seen.handleChange.size).toBe(1);
+    expect(seen.handleBlur.size).toBe(1);
+    expect(seen.focusRef.size).toBe(1);
+  });
+
+  it("should use the latest validation after a re-render", async () => {
+    const user = userEvent.setup();
+
+    function Probe() {
+      const [state, setState] = useState(createFieldState(""));
+      const [max, setMax] = useState(5);
+      const { value, errorMessage, handleChange } = useField({
+        state,
+        onChange: setState,
+        validation: {
+          onChange: (v: string) => (v.length > max ? "Too long" : undefined),
+        },
+        validationMode: "dirty",
+      });
+      return (
+        <>
+          <input
+            data-testid="input"
+            value={value}
+            onChange={(e) => handleChange(e.target.value)}
+          />
+          <button type="button" onClick={() => setMax(1)}>
+            Lower max
+          </button>
+          {errorMessage && <p data-testid="error">{errorMessage}</p>}
+        </>
+      );
+    }
+
+    render(<Probe />);
+    await user.type(screen.getByTestId("input"), "ab");
+    expect(screen.queryByTestId("error")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lower max" }));
+    await user.type(screen.getByTestId("input"), "c");
+
+    expect(screen.getByTestId("error")).toHaveTextContent("Too long");
+  });
+
+  it("should not re-render a memoized sibling field when another field changes", async () => {
+    const user = userEvent.setup();
+    const renders = { a: 0, b: 0 };
+
+    const MemoInput = React.memo(function MemoInput({
+      testId,
+      state,
+      onChange,
+    }: {
+      testId: "a" | "b";
+      state: FieldState<string>;
+      onChange: (state: FieldState<string>) => void;
+    }) {
+      const { value, handleChange, handleBlur, focusRef } = useField({
+        state,
+        onChange,
+      });
+      // Runs after every render of this component.
+      useEffect(() => {
+        renders[testId]++;
+      });
+      return (
+        <input
+          data-testid={testId}
+          value={value}
+          ref={focusRef}
+          onChange={(e) => handleChange(e.target.value)}
+          onBlur={handleBlur}
+        />
+      );
+    });
+
+    function TwoFields() {
+      const [form, setForm] = useState({
+        a: createFieldState(""),
+        b: createFieldState(""),
+      });
+      const setA = React.useCallback(
+        (a: FieldState<string>) => setForm((prev) => ({ ...prev, a })),
+        [],
+      );
+      const setB = React.useCallback(
+        (b: FieldState<string>) => setForm((prev) => ({ ...prev, b })),
+        [],
+      );
+      return (
+        <Form>
+          <MemoInput testId="a" state={form.a} onChange={setA} />
+          <MemoInput testId="b" state={form.b} onChange={setB} />
+        </Form>
+      );
+    }
+
+    render(<TwoFields />);
+    const rendersOfB = renders.b;
+
+    await user.type(screen.getByTestId("a"), "hello");
+
+    expect(screen.getByTestId("a")).toHaveValue("hello");
+    expect(renders.a).toBeGreaterThan(1);
+    expect(renders.b).toBe(rendersOfB);
   });
 });
