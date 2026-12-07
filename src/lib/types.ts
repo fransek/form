@@ -44,6 +44,15 @@ export interface FormAggregateState {
   canSubmit: boolean;
 }
 
+/** The value returned by {@link useForm}. */
+export interface UseFormResult {
+  /**
+   * Validates every mounted field of the form like a submit does, without
+   * calling `onSubmit`. Resolves with whether all fields are valid.
+   */
+  validate: () => Promise<boolean>;
+}
+
 /** Props for the {@link FormState} component. */
 export interface FormStateProps {
   /** Render function that receives the aggregate form state. */

@@ -105,6 +105,38 @@ export function Form({
     [],
   );
 
+  /**
+   * Runs submit-time validation on every registered field, applies the
+   * results and focuses the first invalid field. Returns whether all fields
+   * are valid.
+   */
+  const validateFields = useCallback(async () => {
+    const validationResults = await Promise.all(
+      getFields().map((field) => field.validate()),
+    );
+
+    // Commit even when everything passed, so that stale errors are
+    // cleared and the fields are marked touched before `onSubmit` runs.
+    const results = getFields().map((field) => ({
+      isValid: field.commit(),
+      element: field.getFocusElement(),
+    }));
+
+    const isValid = validationResults.every(Boolean);
+    if (!isValid && shouldFocusFirstError) {
+      focusFirstError(results, scrollOffset);
+    }
+    return isValid;
+  }, [getFields, shouldFocusFirstError, scrollOffset]);
+
+  const validate = useCallback(async () => {
+    // A submit in progress is already validating the fields.
+    if (isSubmittingRef.current) {
+      return false;
+    }
+    return validateFields();
+  }, [validateFields]);
+
   const handleSubmit = useCallback(
     async (event: React.SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -114,21 +146,7 @@ export function Form({
       setIsSubmitting(true);
 
       try {
-        const validationResults = await Promise.all(
-          getFields().map((field) => field.validate()),
-        );
-
-        // Commit even when everything passed, so that stale errors are
-        // cleared and the fields are marked touched before `onSubmit` runs.
-        const results = getFields().map((field) => ({
-          isValid: field.commit(),
-          element: field.getFocusElement(),
-        }));
-
-        if (!validationResults.every(Boolean)) {
-          if (shouldFocusFirstError) {
-            focusFirstError(results, scrollOffset);
-          }
+        if (!(await validateFields())) {
           return;
         }
 
@@ -144,7 +162,7 @@ export function Form({
         setIsSubmitting(false);
       }
     },
-    [onSubmit, getFields, setIsSubmitting, shouldFocusFirstError, scrollOffset],
+    [onSubmit, validateFields, setIsSubmitting, shouldFocusFirstError],
   );
 
   useEffect(() => {
@@ -168,6 +186,7 @@ export function Form({
       reportFieldState,
       subscribe,
       getAggregateSnapshot,
+      validate,
       validationMode,
       debounceMs,
       skipAsyncValidationOnSubmit,
@@ -178,6 +197,7 @@ export function Form({
       reportFieldState,
       subscribe,
       getAggregateSnapshot,
+      validate,
       validationMode,
       debounceMs,
       skipAsyncValidationOnSubmit,
