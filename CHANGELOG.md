@@ -4,6 +4,24 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.13.0](https://github.com/fransek/form/compare/v0.12.0...v0.13.0) (2026-12-07)
+
+
+### Features
+
+* add useField and useFormState hooks ([#58](https://github.com/fransek/form/issues/58)) ([21a9860](https://github.com/fransek/form/commit/21a98607c4adafc1138b8adf9923553deaac0c52))
+* validate a form without submitting with useForm ([#60](https://github.com/fransek/form/issues/60)) ([7b52e63](https://github.com/fransek/form/commit/7b52e63024e216499ea71bc277dba7b393d50bcb))
+
+
+### Bug Fixes
+
+* focus the first error inside scroll containers ([#57](https://github.com/fransek/form/issues/57)) ([8f49d36](https://github.com/fransek/form/commit/8f49d36c2d97331a40e2809f28c6b63648874a01))
+
+
+### Performance Improvements
+
+* keep field handlers stable across renders ([#59](https://github.com/fransek/form/issues/59)) ([148e0ae](https://github.com/fransek/form/commit/148e0ae360e3cd70a1f89bf1155a909d58a5b47d))
+
 ## [0.12.0](https://github.com/fransek/form/compare/v0.11.0...v0.12.0) (2026-11-29)
 
 
