@@ -5,7 +5,7 @@ interface ZodLikeIssue {
   path?: ReadonlyArray<PropertyKey>;
 }
 
-type SafeParseResult =
+export type SafeParseResult =
   | { success: true }
   | { success: false; error: { issues: ReadonlyArray<ZodLikeIssue> } };
 
@@ -113,8 +113,8 @@ function issueMessageAt(
  * other fields are ignored. Pass the values the schema depends on as
  * validator dependencies so the field revalidates when they change.
  *
- * Zod runs object-level refinements only once the object's shape is valid,
- * so their errors appear after every field's own checks pass.
+ * Zod skips object-level refinements while any value has the wrong type.
+ * Failed checks such as `.min()` don't prevent them from running.
  *
  * Use {@link zodSchemaValidatorAsync} for schemas with async refinements or
  * transforms.
