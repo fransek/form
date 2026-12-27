@@ -4,6 +4,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useReducer,
   useRef,
 } from "react";
 import {
@@ -110,10 +111,19 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+
   // Stable, so that an inline `onChange` prop doesn't change the identity of
   // the handlers below or rerun the dependency validation effect.
   const updateState = useCallback((overrides: Partial<FieldState<T>>) => {
-    onChangeRef.current({ ...stateRef.current, ...overrides });
+    const next = { ...stateRef.current, ...overrides };
+    // Move the ref on right away, so that several updates in one event build on
+    // each other instead of all starting from the last rendered state.
+    stateRef.current = next;
+    onChangeRef.current(next);
+    // The next render resets the ref to the parent's state. Make sure there is
+    // one even if the parent ignores the update.
+    rerender();
   }, []);
 
   const updateStateRef = useRef(updateState);
@@ -374,6 +384,12 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
   }
 
   async function validateOnBlurAsync(errorMessage: ReactNode) {
+    // Has to be checked before the update below marks the field as touched.
+    const willValidateChange = shouldValidateChangeOnBlur(
+      stateRef.current,
+      validationMode,
+    );
+
     isValidatingOnBlurRef.current = true;
     updateState({ isValidating: true, isTouched: true });
 
@@ -383,10 +399,7 @@ export function useField<T>(options: UseFieldOptions<T>): FieldRenderProps<T> {
       asyncValidations.push(validation.onBlurAsync(stateRef.current.value));
     }
 
-    if (
-      shouldValidateChangeOnBlur(stateRef.current, validationMode) &&
-      validation.onChangeAsync
-    ) {
+    if (willValidateChange && validation.onChangeAsync) {
       asyncValidations.push(validation.onChangeAsync(stateRef.current.value));
     }
 
