@@ -1,4 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -311,5 +317,96 @@ describe("stable handlers", () => {
     expect(screen.getByTestId("a")).toHaveValue("hello");
     expect(renders.a).toBeGreaterThan(1);
     expect(renders.b).toBe(rendersOfB);
+  });
+
+  describe("several updates in one event", () => {
+    function renderField({
+      accept = () => true,
+      ...options
+    }: {
+      accept?: (state: FieldState<string>) => boolean;
+      validation?: Validation<string>;
+    } = {}) {
+      return renderHook(() => {
+        const [state, setState] = useState(createFieldState("old"));
+        return useField({
+          state,
+          onChange: (next) => {
+            if (accept(next)) {
+              setState(next);
+            }
+          },
+          ...options,
+        });
+      });
+    }
+
+    it("should keep the value when a change is followed by a blur", async () => {
+      const { result } = renderField();
+
+      await act(async () => {
+        result.current.handleChange("new");
+        result.current.handleBlur();
+      });
+
+      expect(result.current).toMatchObject({
+        value: "new",
+        isDirty: true,
+        isTouched: true,
+      });
+    });
+
+    it("should stay touched when a blur is followed by a change", async () => {
+      const { result } = renderField();
+
+      await act(async () => {
+        result.current.handleBlur();
+        result.current.handleChange("new");
+      });
+
+      expect(result.current).toMatchObject({
+        value: "new",
+        isDirty: true,
+        isTouched: true,
+      });
+    });
+
+    it("should validate the new value on blur", async () => {
+      const onChange = vi.fn(required);
+      const onChangeAsync = vi.fn(async () => "Taken");
+      const { result } = renderField({
+        validation: { onChange, onChangeAsync },
+      });
+
+      await act(async () => {
+        result.current.handleChange("new");
+        result.current.handleBlur();
+      });
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("new");
+      expect(onChangeAsync).toHaveBeenCalledExactlyOnceWith("new");
+      expect(result.current).toMatchObject({
+        value: "new",
+        errorMessage: "Taken",
+        isTouched: true,
+        isValid: false,
+        isValidating: false,
+      });
+    });
+
+    it("should drop an update that the parent ignored", async () => {
+      const { result } = renderField({
+        accept: (next) => next.value !== "rejected",
+      });
+
+      await act(async () => result.current.handleChange("rejected"));
+      await act(async () => result.current.handleBlur());
+
+      expect(result.current).toMatchObject({
+        value: "old",
+        isDirty: false,
+        isTouched: true,
+      });
+    });
   });
 });
