@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/@fransek/ui?activeTab=versions
 
+## [0.13.1](https://github.com/fransek/form/compare/v0.13.0...v0.13.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep every update when a field changes and blurs in one event ([#64](https://github.com/fransek/form/issues/64)) ([b8c0acc](https://github.com/fransek/form/commit/b8c0acc9857f9afe45173e3e50af5a39bcc42346))
+
 ## [0.13.0](https://github.com/fransek/form/compare/v0.12.0...v0.13.0) (2026-12-07)
 
 
