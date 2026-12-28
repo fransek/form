@@ -575,6 +575,117 @@ const isAvailable = z
 
 Use `zodValidatorAsync` for schemas with async refinements or transforms, since Zod throws when parsing those synchronously. To reuse an object schema, pass its field schemas, e.g. `zodValidator(schema.shape.email)`.
 
+### Object schemas and cross-field rules
+
+`useZodValidation(schema, form)` validates a whole form against one object
+schema. Each key of the schema maps to a field state, and the hook returns the
+`validation` to pass to each field:
+
+```tsx
+import { useZodValidation } from "@fransek/form/zod";
+
+const schema = z
+  .object({
+    username: z.string().min(3, "Too short"),
+    password: z.string().min(8, "Too short"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, {
+    message: "Passwords do not match",
+    path: ["confirm"], // the field that shows the error
+  });
+
+function SignUpForm() {
+  const [form, setForm] = useState({
+    username: createFieldState(""),
+    password: createFieldState(""),
+    confirm: createFieldState(""),
+  });
+  const validation = useZodValidation(schema, form);
+
+  return (
+    <Form onSubmit={/* ... */}>
+      <Field
+        state={form.confirm}
+        onChange={(confirm) => setForm((prev) => ({ ...prev, confirm }))}
+        validation={validation.confirm}
+      >
+        {/* ... */}
+      </Field>
+      {/* ... */}
+    </Form>
+  );
+}
+```
+
+- Dependencies between fields are inferred. Changing `password` revalidates
+  `confirm` only if it changes the result for `confirm`, so unrelated changes
+  don't clear a field's async or server error.
+- Each entry is a regular `validation` object with an `onChange` validator.
+  Extend it to add async checks:
+  `validation={{ ...validation.username, onChangeAsync: checkAvailable }}`.
+- The schema must be synchronous; Zod throws for async refinements and
+  transforms.
+- A field shows the first issue at or below its key. Issues without a mounted
+  field, such as those of a `.refine` without a `path`, are not shown and don't
+  prevent the form from submitting.
+- Define the schema outside the component, or memoize it, to avoid parsing the
+  form on every render.
+
+#### When cross-field rules run
+
+Zod skips object-level refinements (`.refine`/`.superRefine`) while any value
+has the wrong type, such as `null` for an unselected enum. Failed checks like
+`.min()` or `.email()` don't prevent them from running. In Zod 4, use the
+[`when`](https://zod.dev/api) option to decide yourself when a refinement
+runs.
+
+#### Nested fields
+
+For a field at a nested path, such as a row in a list, use the lower-level
+`zodSchemaValidator(schema, values, path)`. It parses
+`values` with the field's current value placed at `path`, and returns the first
+issue at that path. Issues of other fields are ignored.
+
+```tsx
+import { zodSchemaValidator } from "@fransek/form/zod";
+
+const schema = z
+  .object({
+    password: z.string().min(8, "At least 8 characters"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, {
+    message: "Passwords do not match",
+    path: ["confirm"],
+  });
+
+// Build the values from the field states you own.
+const values = { password: form.password.value, confirm: form.confirm.value };
+
+<Field
+  state={form.confirm}
+  onChange={setConfirm}
+  validation={{
+    onChange: {
+      validator: zodSchemaValidator(schema, values, "confirm"),
+      dependencies: [values.password], // revalidate when the password changes
+    },
+  }}
+>
+  {/* ... */}
+</Field>;
+```
+
+- `path` is a key (`"confirm"`) or a path into nested objects and arrays
+  (`["items", index, "name"]`).
+- Pass the values the field's rules depend on as `dependencies`, so the field
+  revalidates when they change.
+- Object-level refinements are subject to the
+  [caveat below](#when-cross-field-rules-run).
+- Use `zodSchemaValidatorAsync` for schemas with async refinements or
+  transforms.
+
 ## Validate a FieldState Manually
 
 For cross-field validation inside a form, prefer validator `dependencies` on
