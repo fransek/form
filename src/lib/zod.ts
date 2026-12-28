@@ -1,8 +1,13 @@
 import { AsyncValidator, SyncValidator } from "./types";
 
+interface ZodLikeIssue {
+  message: string;
+  path?: ReadonlyArray<PropertyKey>;
+}
+
 type SafeParseResult =
   | { success: true }
-  | { success: false; error: { issues: ReadonlyArray<{ message: string }> } };
+  | { success: false; error: { issues: ReadonlyArray<ZodLikeIssue> } };
 
 /**
  * The subset of a Zod schema used by {@link zodValidator} and
@@ -46,4 +51,113 @@ export function zodValidatorAsync<T>(
   schema: Pick<ZodLikeSchema<T>, "safeParseAsync">,
 ): AsyncValidator<T> {
   return async (value) => firstIssueMessage(await schema.safeParseAsync(value));
+}
+
+/**
+ * The location of a field within the values parsed by an object schema: a
+ * single key (`"email"`) or a path (`["items", 0, "name"]`).
+ */
+export type ZodSchemaPath = PropertyKey | ReadonlyArray<PropertyKey>;
+
+function toPath(path: ZodSchemaPath): ReadonlyArray<PropertyKey> {
+  return Array.isArray(path) ? path : [path as PropertyKey];
+}
+
+/** Returns a copy of `target` with `value` set at `path`, copying each level. */
+function setAtPath(
+  target: unknown,
+  path: ReadonlyArray<PropertyKey>,
+  value: unknown,
+): unknown {
+  if (path.length === 0) {
+    return value;
+  }
+  const [key, ...rest] = path;
+  if (Array.isArray(target)) {
+    const copy = [...target];
+    copy[key as number] = setAtPath(copy[key as number], rest, value);
+    return copy;
+  }
+  const record = (target ?? {}) as Record<PropertyKey, unknown>;
+  return { ...record, [key]: setAtPath(record[key], rest, value) };
+}
+
+// Zod uses numbers for array indices; compare as strings so `"0"` matches `0`.
+function startsWithPath(
+  issuePath: ReadonlyArray<PropertyKey> | undefined,
+  path: ReadonlyArray<PropertyKey>,
+) {
+  return (
+    issuePath !== undefined &&
+    issuePath.length >= path.length &&
+    path.every((key, index) => String(key) === String(issuePath[index]))
+  );
+}
+
+function issueMessageAt(
+  result: SafeParseResult,
+  path: ReadonlyArray<PropertyKey>,
+) {
+  return result.success
+    ? undefined
+    : result.error.issues.find((issue) => startsWithPath(issue.path, path))
+        ?.message;
+}
+
+/**
+ * Creates a {@link SyncValidator} for one field from an object schema, so
+ * that the field is also validated by cross-field refinements.
+ *
+ * The validator parses `values` with the field's value placed at `path`, and
+ * returns the message of the first issue at (or below) `path`. Issues of
+ * other fields are ignored. Pass the values the schema depends on as
+ * validator dependencies so the field revalidates when they change.
+ *
+ * Zod runs object-level refinements only once the object's shape is valid,
+ * so their errors appear after every field's own checks pass.
+ *
+ * Use {@link zodSchemaValidatorAsync} for schemas with async refinements or
+ * transforms.
+ *
+ * @example
+ * const values = { password: form.password.value, confirm: form.confirm.value };
+ *
+ * validation={{
+ *   onChange: {
+ *     validator: zodSchemaValidator(schema, values, "confirm"),
+ *     dependencies: [values.password],
+ *   },
+ * }}
+ */
+export function zodSchemaValidator<V>(
+  schema: Pick<ZodLikeSchema<V>, "safeParse">,
+  values: V,
+  path: ZodSchemaPath,
+): SyncValidator<unknown> {
+  const fieldPath = toPath(path);
+  return (value) =>
+    issueMessageAt(
+      schema.safeParse(setAtPath(values, fieldPath, value) as V),
+      fieldPath,
+    );
+}
+
+/**
+ * Async version of {@link zodSchemaValidator}, supporting async refinements
+ * and transforms.
+ *
+ * @example
+ * validation={{ onBlurAsync: zodSchemaValidatorAsync(schema, values, "username") }}
+ */
+export function zodSchemaValidatorAsync<V>(
+  schema: Pick<ZodLikeSchema<V>, "safeParseAsync">,
+  values: V,
+  path: ZodSchemaPath,
+): AsyncValidator<unknown> {
+  const fieldPath = toPath(path);
+  return async (value) =>
+    issueMessageAt(
+      await schema.safeParseAsync(setAtPath(values, fieldPath, value) as V),
+      fieldPath,
+    );
 }
